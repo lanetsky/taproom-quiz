@@ -88,6 +88,7 @@ class TvRenderer(
     private var themes: List<ThemeOption> = emptyList()
     private var lastFocusedTag: String? = null
     private var lobbyHadPlayers: Boolean = false
+    private var lobbyFocusOnUpdates: Boolean = false
 
     // "Player answers" screen opened by pressing OK on a name in the results.
     private var detailsOpen: Boolean = false
@@ -177,7 +178,23 @@ class TvRenderer(
         if (key == lastKey) return
         lastKey = key
         clearDynamicRefs()
-        replaceScreen(buildModeSelect(), key)
+        try {
+            replaceScreen(buildModeSelect(), key)
+        } catch (t: Throwable) {
+            Log.e(TAG, "Failed to build mode select", t)
+            lastKey = null
+            try {
+                replaceScreen(
+                    buildInfoScreen(
+                        "Taproom Quiz",
+                        "Не удалось открыть выбор режима. Нажмите OK, чтобы продолжить.",
+                        "Продолжить"
+                    ) { callbacks.onContinue() },
+                    "FALLBACK:$key"
+                )
+            } catch (_: Throwable) {
+            }
+        }
     }
 
     /** Opens the per-question answer breakdown for one player (TV results). */
@@ -296,6 +313,10 @@ class TvRenderer(
         joinUrl: String?,
         updateLabel: String?
     ): BuiltScreen {
+        if (state.phase != Phase.LOBBY) {
+            // Next time the lobby opens, focus starts on "Начать игру".
+            lobbyFocusOnUpdates = false
+        }
         if (state.paused) return buildPaused(state)
         return when (state.phase) {
             Phase.LOBBY -> buildLobby(state, joinUrl, updateLabel)
@@ -736,12 +757,12 @@ class TvRenderer(
             gravity = Gravity.CENTER
         }
         val startButton = TvButton(context, "Начать игру") { callbacks.onStartGame() }
-        // Only a connected player makes the game startable: leftover
-        // disconnected slots (kept up to 60 s for reconnects) cannot start a
-        // game on their own. Sleeping phones in the lobby stay connected
-        // because the server keeps idle lobby sockets for 5 minutes.
+        // The Start button always stays focusable and never changes its look
+        // on its own: flickering enabled/disabled (and the focus jumps caused
+        // by it) looked like buttons pressing themselves. If nobody is
+        // connected, pressing it just shows a hint (MainActivity checks).
         val hasConnectedPlayers = state.players.any { it.connected }
-        startButton.setEnabledState(hasConnectedPlayers)
+        startButton.setEnabledState(true)
         buttonsRow.addView(
             startButton,
             LinearLayout.LayoutParams(0, context.dp(52), 1.1f).apply {
@@ -775,19 +796,18 @@ class TvRenderer(
             LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(6) }
         )
 
-        // Focus policy: keep the ring where the user left it. Only when the
-        // lobby had no players and the first player joins do we move focus to
-        // "Начать игру". Short phone reconnects therefore never make focus
-        // jump back and forth between "Начать игру" and "Обновления".
+        // Focus policy: focus never moves by itself. It starts on "Начать
+        // игру" and stays wherever the user moved it (left/right), even when
+        // the lobby state refreshes because players join, leave or reconnect.
         startButton.tag = TAG_START
         updatesButton.tag = TAG_UPDATES
-        val focusView = when {
-            !lobbyHadPlayers && hasConnectedPlayers -> startButton
-            lastFocusedTag == TAG_UPDATES -> updatesButton
-            startButton.isEnabled -> startButton
-            else -> updatesButton
+        startButton.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) lobbyFocusOnUpdates = false
         }
-        lobbyHadPlayers = hasConnectedPlayers
+        updatesButton.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) lobbyFocusOnUpdates = true
+        }
+        val focusView = if (lobbyFocusOnUpdates) updatesButton else startButton
         return BuiltScreen(column, focusView)
     }
 

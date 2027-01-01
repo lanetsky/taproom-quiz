@@ -56,7 +56,6 @@ class MainActivity : Activity() {
     // Self-update state.
     private var updateLabel: String? = null
     private var availableUpdate: UpdateInfo? = null
-    private var autoPromptedVersion: Int? = null
     private var checkingUpdates = false
     private var downloadInProgress = false
     private var updateDialogVisible = false
@@ -108,7 +107,11 @@ class MainActivity : Activity() {
     private val countdownTicker = object : Runnable {
         override fun run() {
             if (destroyed) return
-            renderer.updateCountdown()
+            try {
+                renderer.updateCountdown()
+            } catch (t: Throwable) {
+                Log.e(TAG, "countdown tick failed", t)
+            }
             handler.postDelayed(this, 100L)
         }
     }
@@ -116,12 +119,16 @@ class MainActivity : Activity() {
     private val networkTicker = object : Runnable {
         override fun run() {
             if (destroyed) return
-            val state = currentState
-            if (state != null && state.phase == Phase.LOBBY && server != null && !modeSelectOpen) {
-                val changed = refreshJoinUrl()
-                if (changed) {
-                    renderer.render(state, joinUrl, updateLabel)
+            try {
+                val state = currentState
+                if (state != null && state.phase == Phase.LOBBY && server != null && !modeSelectOpen) {
+                    val changed = refreshJoinUrl()
+                    if (changed) {
+                        renderer.render(state, joinUrl, updateLabel)
+                    }
                 }
+            } catch (t: Throwable) {
+                Log.e(TAG, "network tick failed", t)
             }
             handler.postDelayed(this, 1500L)
         }
@@ -143,19 +150,37 @@ class MainActivity : Activity() {
 
         renderer = TvRenderer(this, object : TvRenderer.Callbacks {
             override fun onStartGame() {
-                val state = currentState
-                if (state != null && state.phase == Phase.LOBBY && server != null) {
-                    modeSelectOpen = true
-                    modeStartPending = false
-                    renderer.showModeSelect()
+                try {
+                    val state = currentState
+                    if (state != null && state.phase == Phase.LOBBY && server != null) {
+                        if (state.players.none { it.connected }) {
+                            Toast.makeText(
+                                applicationContext,
+                                "Ожидаем первого игрока — подключитесь по QR-коду.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            return
+                        }
+                        modeSelectOpen = true
+                        modeStartPending = false
+                        renderer.showModeSelect()
+                    }
+                } catch (t: Throwable) {
+                    Log.e(TAG, "onStartGame failed", t)
+                    modeSelectOpen = false
                 }
             }
 
             override fun onSelectMode(mode: GameMode) {
-                if (!modeSelectOpen || modeStartPending) return
-                val srv = server ?: return
-                modeStartPending = true
-                srv.hostStartGame(mode)
+                try {
+                    if (!modeSelectOpen || modeStartPending) return
+                    val srv = server ?: return
+                    modeStartPending = true
+                    srv.hostStartGame(mode)
+                } catch (t: Throwable) {
+                    Log.e(TAG, "onSelectMode failed", t)
+                    modeStartPending = false
+                }
             }
 
             override fun onContinue() {
@@ -227,7 +252,6 @@ class MainActivity : Activity() {
             if (state != null && state.phase == Phase.LOBBY) {
                 refreshJoinUrl()
                 renderer.render(state, joinUrl, updateLabel)
-                maybeAutoPromptUpdate()
             }
             return
         }
@@ -443,20 +467,21 @@ class MainActivity : Activity() {
 
     private fun onStateChanged() {
         val state = currentState ?: return
-        if (modeSelectOpen) {
-            if (state.phase == Phase.LOBBY) {
-                // The host is choosing a mode; lobby updates stay behind that screen.
-                return
+        try {
+            if (modeSelectOpen) {
+                if (state.phase == Phase.LOBBY) {
+                    // The host is choosing a mode; lobby updates stay behind that screen.
+                    return
+                }
+                modeSelectOpen = false
+                modeStartPending = false
             }
-            modeSelectOpen = false
-            modeStartPending = false
-        }
-        if (state.phase == Phase.LOBBY) {
-            refreshJoinUrl()
-        }
-        renderer.render(state, if (state.phase == Phase.LOBBY) joinUrl else null, updateLabel)
-        if (state.phase == Phase.LOBBY) {
-            maybeAutoPromptUpdate()
+            if (state.phase == Phase.LOBBY) {
+                refreshJoinUrl()
+            }
+            renderer.render(state, if (state.phase == Phase.LOBBY) joinUrl else null, updateLabel)
+        } catch (t: Throwable) {
+            Log.e(TAG, "onStateChanged failed", t)
         }
     }
 
@@ -523,6 +548,11 @@ class MainActivity : Activity() {
                         if (info != null) {
                             availableUpdate = info
                             applyUpdateLabel()
+                            // The automatic check only updates the "Обновить до X"
+                            // button label in the lobby. The dialog is shown only
+                            // after an explicit press, so a background check can
+                            // never pop up and be confirmed by accident (which
+                            // would restart the app and drop the running game).
                             if (manual) {
                                 if (canShowUpdateUi()) {
                                     showUpdateAvailableDialog(info)
@@ -532,8 +562,6 @@ class MainActivity : Activity() {
                                         "Версия ${info.versionName} уже доступна. Откройте лобби, чтобы установить её."
                                     )
                                 }
-                            } else {
-                                maybeAutoPromptUpdate()
                             }
                         } else {
                             availableUpdate = null
@@ -572,14 +600,6 @@ class MainActivity : Activity() {
         val state = currentState
         return !destroyed && !isFinishing && !modeSelectOpen && !updateDialogVisible &&
             !downloadInProgress && state != null && state.phase == Phase.LOBBY
-    }
-
-    private fun maybeAutoPromptUpdate() {
-        val info = availableUpdate ?: return
-        if (autoPromptedVersion == info.versionCode) return
-        if (!canShowUpdateUi()) return
-        autoPromptedVersion = info.versionCode
-        showUpdateAvailableDialog(info)
     }
 
     private fun showUpdateAvailableDialog(info: UpdateInfo) {
