@@ -205,11 +205,12 @@ class TvButton(
         setTextColor(
             ColorStateList(
                 arrayOf(
+                    intArrayOf(-android.R.attr.state_enabled),
                     intArrayOf(android.R.attr.state_focused),
                     intArrayOf(android.R.attr.state_pressed),
                     intArrayOf()
                 ),
-                intArrayOf(Palette.DARK_TEXT, Palette.DARK_TEXT, Palette.ACCENT_LIGHT)
+                intArrayOf(Palette.MUTED, Palette.DARK_TEXT, Palette.DARK_TEXT, Palette.ACCENT_LIGHT)
             )
         )
         enabledBackground = StateListDrawable().apply {
@@ -220,7 +221,10 @@ class TvButton(
                 context.roundedBackground(Palette.CARD_2, 14f, Palette.BORDER_LIGHT, 1.5f)
             )
         }
-        disabledBackground = context.roundedBackground(Palette.CARD_3, 14f, Palette.BORDER, 1f)
+        // Disabled buttons are transparent with a thin outline (no coloured
+        // fill at all): in an empty lobby "Начать игру" looks clearly hollow
+        // and inactive instead of being filled with some colour.
+        disabledBackground = context.roundedBackground(Color.TRANSPARENT, 14f, Palette.BORDER, 1.5f)
 
         background = enabledBackground
         setOnClickListener { if (enabledState) onClick() }
@@ -230,7 +234,7 @@ class TvButton(
         enabledState = enabled
         isEnabled = enabled
         isFocusable = enabled
-        alpha = if (enabled) 1f else 0.5f
+        alpha = if (enabled) 1f else 0.6f
         background = if (enabled) enabledBackground else disabledBackground
         if (!enabled) {
             scaleX = 1f

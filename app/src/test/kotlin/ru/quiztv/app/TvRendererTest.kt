@@ -647,12 +647,15 @@ class TvRendererTest {
     fun `focused buttons and cards are clearly highlighted without scaling`() {
         val context = RuntimeEnvironment.getApplication()
         context.setTheme(R.style.AppTheme)
+        val enabled = intArrayOf(android.R.attr.state_enabled)
         val focused = intArrayOf(android.R.attr.state_focused)
+        val enabledFocused = intArrayOf(android.R.attr.state_enabled, android.R.attr.state_focused)
 
         // Secondary button: unfocused text is accent, focused text turns dark on a bright plate.
         val secondary = TvButton(context, "Обновления", style = TvButtonStyle.SECONDARY) {}
-        assertEquals(Palette.ACCENT_LIGHT, secondary.textColors.getColorForState(intArrayOf(), 0))
-        assertEquals(Palette.DARK_TEXT, secondary.textColors.getColorForState(focused, 0))
+        assertEquals(Palette.ACCENT_LIGHT, secondary.textColors.getColorForState(enabled, 0))
+        assertEquals(Palette.DARK_TEXT, secondary.textColors.getColorForState(enabledFocused, 0))
+        assertEquals(Palette.MUTED, secondary.textColors.getColorForState(intArrayOf(), 0))
 
         // Both button styles are stateful (focused drawable differs from the default one).
         listOf(
