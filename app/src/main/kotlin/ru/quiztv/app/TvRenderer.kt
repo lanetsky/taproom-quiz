@@ -612,12 +612,24 @@ class TvRenderer(
         )
         brandText.addView(
             context.makeText(
-                "3 РАУНДА × 5 ВОПРОСОВ · 30 СЕКУНД · 6 ТЕМ",
+                "3 РАУНДА × 5 ВОПРОСОВ · 30 СЕКУНД · 7 ТЕМ",
                 14f,
                 Palette.ACCENT_LIGHT,
                 bold = true,
                 letterSpacing = 0.06f
             ),
+            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = context.dp(3) }
+        )
+        // Scoring rules are shown right on the main lobby screen.
+        val scoringNote = context.makeText(
+            "Очки: 1000 за верный ответ + 100–500 за скорость (чем быстрее ответ, тем больше бонус)",
+            15f,
+            Palette.SECONDARY
+        )
+        scoringNote.maxLines = 2
+        scoringNote.ellipsize = TextUtils.TruncateAt.END
+        brandText.addView(
+            scoringNote,
             LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = context.dp(3) }
         )
         column.addView(brandText, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))

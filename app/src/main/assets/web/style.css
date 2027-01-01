@@ -657,6 +657,13 @@ button {
   background: linear-gradient(180deg, rgba(235, 168, 60, 0.13), rgba(235, 168, 60, 0.05));
 }
 
+.lobby-scoring-note {
+  margin: -2px 2px 2px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
 /* ---------- Host mode selection ---------- */
 
 .host-mode-view {

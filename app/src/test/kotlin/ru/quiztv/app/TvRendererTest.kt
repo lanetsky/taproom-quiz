@@ -210,6 +210,9 @@ class TvRendererTest {
         assertTrue(texts.any { it == "Taproom Quiz" })
         assertTrue(texts.any { it == "Начать игру" })
         assertTrue(texts.any { it.contains("Нет сети") })
+        // Main lobby explains the scoring: 1000 for a correct answer + 100–500 for speed.
+        assertTrue(texts.any { it.contains("7 ТЕМ") })
+        assertTrue(texts.any { it.contains("1000 за верный ответ") && it.contains("100–500 за скорость") })
         assertFalse("Start must be disabled with no players", button(renderer, "Начать игру").isEnabled)
         assertTrue("Updates button must stay available", button(renderer, "Обновления").isEnabled)
 

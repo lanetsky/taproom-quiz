@@ -1044,6 +1044,13 @@
     });
     card.appendChild(list);
     view.appendChild(hero);
+    view.appendChild(
+      el(
+        'p',
+        'lobby-scoring-note',
+        'Очки: 1000 за верный ответ + 100–500 за скорость (чем быстрее ответ, тем больше бонус)'
+      )
+    );
     view.appendChild(card);
 
     var hostPlayer = null;
