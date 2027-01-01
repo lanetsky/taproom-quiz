@@ -180,7 +180,7 @@ class GameEngine(
         // and join the game as disconnected: if their connection comes back
         // during the game, the token restores them into the same game.
         ensureHost(now)
-        if (players.isEmpty() || players.values.none { it.connected }) {
+        if (players.isEmpty()) {
             return StartGameResult(ok = false, message = "В лобби пока нет игроков.")
         }
 

@@ -42,12 +42,18 @@ class QuizServer(
     tokenGenerator: () -> String = { UUID.randomUUID().toString() },
     private val heartbeatIntervalMs: Long = 8_000L,
     private val heartbeatTimeoutMs: Long = 60_000L,
+    // In the lobby a phone may sit with the screen off for minutes; closing
+    // its socket just because WebSocket pongs pause would make "Начать игру"
+    // blink and move focus on the TV. Live sockets are therefore kept much
+    // longer in the lobby (real tab closes still arrive immediately).
+    private val lobbyHeartbeatTimeoutMs: Long = 300_000L,
     hostGraceMs: Long = GameEngine.DEFAULT_GRACE_MS,
     lobbyGraceMs: Long = GameEngine.DEFAULT_LOBBY_GRACE_MS
 ) {
     init {
         require(heartbeatIntervalMs > 0L) { "heartbeatIntervalMs must be positive" }
         require(heartbeatTimeoutMs > heartbeatIntervalMs) { "heartbeatTimeoutMs must exceed heartbeatIntervalMs" }
+        require(lobbyHeartbeatTimeoutMs >= heartbeatTimeoutMs) { "lobbyHeartbeatTimeoutMs must not be less than heartbeatTimeoutMs" }
     }
 
     private val gson = Gson()
@@ -262,8 +268,9 @@ class QuizServer(
         post {
             if (!running) return@post
             val now = clock()
+            val timeout = if (engine.currentPhase() == Phase.LOBBY) lobbyHeartbeatTimeoutMs else heartbeatTimeoutMs
             for (conn in playerConnections.values.toList()) {
-                if (now - conn.lastActivityAt > heartbeatTimeoutMs) {
+                if (now - conn.lastActivityAt > timeout) {
                     conn.closeQuietly()
                     handleClosed(conn)
                 } else {
@@ -454,18 +461,20 @@ class QuizServer(
 
     private fun broadcastState(now: Long = clock(), skip: ClientSocket? = null) {
         val snapshot = engine.snapshot(now)
-        for (conn in playerConnections.values.toList()) {
-            if (conn === skip) continue
-            val playerId = conn.playerId ?: continue
-            val you = engine.youFor(playerId) ?: continue
-            conn.sendText(gson.toJson(StateMessage(state = snapshot, you = you, themes = themes)))
-        }
+        // Notify the TV listener before phones receive the message, so the TV
+        // state is never behind what a client has already seen.
         val listener = stateListener
         if (listener != null) {
             try {
                 listener(snapshot)
             } catch (_: Exception) {
             }
+        }
+        for (conn in playerConnections.values.toList()) {
+            if (conn === skip) continue
+            val playerId = conn.playerId ?: continue
+            val you = engine.youFor(playerId) ?: continue
+            conn.sendText(gson.toJson(StateMessage(state = snapshot, you = you, themes = themes)))
         }
     }
 

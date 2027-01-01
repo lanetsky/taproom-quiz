@@ -719,7 +719,10 @@ class TvRenderer(
             gravity = Gravity.CENTER
         }
         val startButton = TvButton(context, "Начать игру") { callbacks.onStartGame() }
-        startButton.setEnabledState(state.players.any { it.connected })
+        // A player in the lobby keeps the button enabled even during a short
+        // connection blip: the slot is kept (lobby grace) and the game can
+        // still start — the player reconnects into it with the token.
+        startButton.setEnabledState(state.players.isNotEmpty())
         buttonsRow.addView(
             startButton,
             LinearLayout.LayoutParams(0, context.dp(52), 1.1f).apply {
@@ -741,9 +744,9 @@ class TvRenderer(
                 topMargin = context.dp(10)
             }
         )
-        val hasConnectedPlayers = state.players.any { it.connected }
+        val hasPlayers = state.players.isNotEmpty()
         val footerHint = context.makeText(
-            if (!hasConnectedPlayers) "Ожидаем первого игрока… · «Обновления» — справа"
+            if (!hasPlayers) "Ожидаем первого игрока… · «Обновления» — справа"
             else "Пульт: OK — выбрать режим · вправо — обновления",
             16f,
             Palette.MUTED,
@@ -760,9 +763,8 @@ class TvRenderer(
         // jump back and forth between "Начать игру" and "Обновления".
         startButton.tag = TAG_START
         updatesButton.tag = TAG_UPDATES
-        val hasPlayers = state.players.isNotEmpty()
         val focusView = when {
-            !lobbyHadPlayers && hasConnectedPlayers -> startButton
+            !lobbyHadPlayers && hasPlayers -> startButton
             lastFocusedTag == TAG_UPDATES -> updatesButton
             startButton.isEnabled -> startButton
             else -> updatesButton
