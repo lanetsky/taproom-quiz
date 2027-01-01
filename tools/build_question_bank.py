@@ -533,6 +533,61 @@ def add_music(builder: ThemeBuilder):
         rng.shuffle(candidates)
         return candidates[:3]
 
+    # Year questions always name the performer(s): «…песня «X» (исполнитель — Y)?»,
+    # «…альбом «X» (исполнители — Y и Z)?». A few Wikidata performer lists mix
+    # in session musicians, cover artists or remix guests, so those specific
+    # songs/albums get a curated credit instead of the raw list.
+    artist_overrides = {
+        "q274911": "сборник, различные исполнители",
+        "q56379599": "исполнители — Брэдли Купер и Леди Гага",
+        "q279991": "исполнители — Фредди Меркьюри и Монсерат Кабалье",
+        "q598116": "исполнитель — Боб Дилан",
+        "q15125228": "исполнители — Леди Гага и Тони Беннетт",
+        "q586972": "исполнители — Deep Purple, Малкольм Арнольд и Королевский филармонический оркестр",
+        "q738179": "исполнитель — Майли Сайрус",
+        "q201940": "исполнитель — Led Zeppelin",
+        "q90599924": "исполнитель — Дуа Липа",
+        "q25562": "исполнитель — Бруно Марс",
+        "q3291936": "исполнитель — Кэт Стивенс",
+        "q634180": "исполнитель — Шули Натан",
+        "q112039704": "исполнители — Рахул Сиплигундж и Каала Бхайрава",
+    }
+
+    def artist_names(fact: dict) -> list[str]:
+        return [
+            p for p in fact["performers"]
+            if normalize(p) not in ("различные исполнители", "various artists")
+        ]
+
+    def artist_phrase(fact: dict) -> str:
+        if fact["qid"] in artist_overrides:
+            return artist_overrides[fact["qid"]]
+        names = artist_names(fact)
+        if not names:
+            return ""
+        if len(names) == 1:
+            return f"исполнитель — {names[0]}"
+        if len(names) == 2:
+            return f"исполнители — {names[0]} и {names[1]}"
+        if len(names) == 3:
+            return f"исполнители — {names[0]}, {names[1]} и {names[2]}"
+        return "исполнители — " + ", ".join(names[:-1]) + " и " + names[-1]
+
+    def year_question(base: str, fact: dict) -> str:
+        phrase = artist_phrase(fact)
+        if not phrase:
+            return base + "?"
+        full = f"{base} ({phrase})?"
+        if len(full) <= 170:
+            return full
+        if fact["qid"] not in artist_overrides:
+            names = artist_names(fact)
+            if len(names) > 2:
+                short = f"{base} (исполнители — {names[0]}, {names[1]} и др.)?"
+                if len(short) <= 170:
+                    return short
+        return base + "?"
+
     used = 0
     for f in cleaned:
         kind, title, year, qid = f["kind"], f["title"], f["year"], f["qid"]
@@ -543,30 +598,13 @@ def add_music(builder: ThemeBuilder):
 
         added_here = False
         if kind == "song":
-            year_text = f"В каком году вышла песня «{title}»?"
+            year_text = year_question(f"В каком году вышла песня «{title}»", f)
             performer_text = f"Кто исполнил песню «{title}»?"
             year_id = f"music-wd-{qid}-year"
             performer_id = f"music-wd-{qid}-performer"
             year_label = "вышла"
         else:
-            # Album year questions name the performer(s) so the question is
-            # unambiguous and self-contained: «…альбом «X» (исполнитель — Y)?»
-            album_performers = [
-                p for p in f["performers"]
-                if normalize(p) not in ("различные исполнители", "various artists")
-            ]
-            # Only a single unambiguous performer is named: multi-performer
-            # lists can include session musicians or various-artists markers.
-            if len(album_performers) == 1:
-                performer_note = f"исполнитель — {album_performers[0]}"
-            else:
-                performer_note = ""
-            candidate_year_text = f"В каком году вышел альбом «{title}»"
-            if performer_note:
-                candidate_year_text += f" ({performer_note})"
-            year_text = candidate_year_text + "?"
-            if len(year_text) > 170:
-                year_text = candidate_year_text.split(" (")[0] + "?"
+            year_text = year_question(f"В каком году вышел альбом «{title}»", f)
             performer_text = f"Кто выпустил альбом «{title}»?"
             year_id = f"music-wd-{qid}-year"
             performer_id = f"music-wd-{qid}-performer"
