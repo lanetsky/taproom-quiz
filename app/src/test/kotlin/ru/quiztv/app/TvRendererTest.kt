@@ -417,13 +417,12 @@ class TvRendererTest {
             )
         }
 
-        // OK on a player's row opens the per-question breakdown.
-        val anyaRow = collectFocusable(renderer.rootView)
-            .first { it !is Button && collectTexts(it).any { t -> t == "Аня" } }
-        anyaRow.performClick()
+        // The remote-friendly "Разбор ответов" button opens the breakdown for
+        // the winner; "След."/"Пред." switch players without going back.
+        button(renderer, "Разбор ответов").performClick()
         layout(renderer)
         val anyaTexts = collectTexts(renderer.rootView)
-        assertTrue(anyaTexts.any { it == "РАЗБОР ОТВЕТОВ" })
+        assertTrue(anyaTexts.any { it == "РАЗБОР ОТВЕТОВ · ИГРОК 1 ИЗ 2" })
         assertTrue(anyaTexts.any { it == "Аня" })
         assertTrue(anyaTexts.any { it.contains("Верно: 3") && it.contains("Ошибок: 0") })
         assertTrue(anyaTexts.any { it == "Какой город — столица Франции?" })
@@ -431,21 +430,36 @@ class TvRendererTest {
         assertTrue(anyaTexts.any { it == "ваш ответ · верно" })
         assertTrue(anyaTexts.any { it == "✓ Верно · +1\u00A0500" })
         assertTrue(button(renderer, "Назад к итогам").isEnabled)
+        assertTrue(button(renderer, "След. ›").isEnabled)
+        assertTrue(button(renderer, "‹ Пред.").isEnabled)
 
-        // Back returns to the results, then another player shows a wrong choice and a miss.
-        assertTrue(renderer.closePlayerDetails())
+        button(renderer, "След. ›").performClick()
         layout(renderer)
-        val borisRow = collectFocusable(renderer.rootView)
-            .first { it !is Button && collectTexts(it).any { t -> t == "Боря" } }
-        borisRow.performClick()
-        layout(renderer)
-        val borisTexts = collectTexts(renderer.rootView)
+        var borisTexts = collectTexts(renderer.rootView)
+        assertTrue(borisTexts.any { it == "РАЗБОР ОТВЕТОВ · ИГРОК 2 ИЗ 2" })
+        assertTrue(borisTexts.any { it == "Боря" })
         assertTrue(borisTexts.any { it == "✗ Ошибка · +0" })
         assertTrue(borisTexts.any { it == "– Нет ответа" })
         assertTrue(borisTexts.any { it == "ваш ответ" })
         assertTrue(borisTexts.any { it == "правильный ответ" })
         assertTrue(borisTexts.any { it.contains("Ошибок: 1") && it.contains("Без ответа: 1") })
 
+        // "‹ Пред." wraps back to the winner, "Назад к итогам" returns to the table.
+        button(renderer, "‹ Пред.").performClick()
+        layout(renderer)
+        assertTrue(collectTexts(renderer.rootView).any { it == "РАЗБОР ОТВЕТОВ · ИГРОК 1 ИЗ 2" })
+        button(renderer, "Назад к итогам").performClick()
+        layout(renderer)
+        assertTrue(collectTexts(renderer.rootView).any { it == "ИТОГИ ИГРЫ" })
+
+        // OK on a player's row works as well (direct table navigation).
+        val borisRow = collectFocusable(renderer.rootView)
+            .first { it !is Button && collectTexts(it).any { t -> t == "Боря" } }
+        borisRow.performClick()
+        layout(renderer)
+        borisTexts = collectTexts(renderer.rootView)
+        assertTrue(borisTexts.any { it == "Боря" })
+        assertTrue(borisTexts.any { it == "✗ Ошибка · +0" })
         assertTrue(renderer.closePlayerDetails())
         layout(renderer)
         assertTrue(collectTexts(renderer.rootView).any { it == "ИТОГИ ИГРЫ" })
@@ -619,6 +633,12 @@ class TvRendererTest {
                 "Narrow TV answer marks do not fit: text=$needed px, width=${cell.width} px (font ${cell.textSize}px)",
                 needed <= cell.width + 0.5f
             )
+        }
+        // Both final buttons ("Разбор ответов" and "Сыграть ещё") stay inside the screen.
+        listOf("Разбор ответов", "Сыграть ещё").forEach { label ->
+            val btn = button(renderer, label)
+            val b = boundsIn(renderer.rootView, btn) ?: throw AssertionError("$label has no bounds")
+            assertTrue("$label is outside the narrow screen: $b", b.left >= safeLeft && b.right <= safeRight && b.bottom <= renderer.rootView.height)
         }
     }
 }

@@ -182,13 +182,30 @@ class TvRenderer(
 
     /** Opens the per-question answer breakdown for one player (TV results). */
     fun showPlayerDetails(state: GameStateSnapshot, playerId: String) {
+        val standings = (state.finalResults ?: state.roundResults).orEmpty()
+        val index = standings.indexOfFirst { it.playerId == playerId }
+        if (index >= 0) showPlayerDetailsAt(state, standings, index)
+    }
+
+    private fun showPlayerDetailsAt(state: GameStateSnapshot, standings: List<StandingDto>, index: Int) {
         val details = state.answerDetails ?: return
-        val standing = (state.finalResults ?: state.roundResults).orEmpty()
-            .firstOrNull { it.playerId == playerId } ?: return
-        val key = "DETAILS:${state.version}:$playerId"
+        val standing = standings.getOrNull(index) ?: return
+        val key = "DETAILS:${state.version}:${standing.playerId}:$index"
         if (detailsOpen && lastKey == key) return
         try {
-            val screen = buildPlayerDetails(state, standing, details)
+            val screen = buildPlayerDetails(
+                state = state,
+                standing = standing,
+                details = details,
+                position = index,
+                total = standings.size,
+                onPrev = if (standings.size > 1) {
+                    { showPlayerDetailsAt(state, standings, (index - 1 + standings.size) % standings.size) }
+                } else null,
+                onNext = if (standings.size > 1) {
+                    { showPlayerDetailsAt(state, standings, (index + 1) % standings.size) }
+                } else null
+            )
             detailsOpen = true
             detailsBaseKey = keyFor(state, lastJoinUrl, lastUpdateLabel)
             lastKey = key
@@ -1150,31 +1167,43 @@ class TvRenderer(
             scroll,
             LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = context.dp(10) }
         )
+        val isLastRound = state.roundIndex + 1 >= state.config.rounds
+        val buttonsRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val breakdownButton = TvButton(
+            context,
+            "Разбор ответов",
+            style = TvButtonStyle.SECONDARY
+        ) {
+            rows.firstOrNull()?.let { showPlayerDetails(state, it.playerId) }
+        }
+        breakdownButton.setEnabledState(rows.isNotEmpty())
+        buttonsRow.addView(
+            breakdownButton,
+            LinearLayout.LayoutParams(0, context.dp(52), 1f).apply { marginEnd = context.dp(12) }
+        )
+        val continueButton = TvButton(
+            context,
+            if (isLastRound) "Показать итоги" else "Следующий раунд"
+        ) { callbacks.onContinue() }
+        buttonsRow.addView(
+            continueButton,
+            LinearLayout.LayoutParams(0, context.dp(52), 1.2f)
+        )
+        column.addView(
+            buttonsRow,
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(10) }
+        )
         column.addView(
             context.makeText(
-                "OK на имени игрока — разбор ответов",
+                "OK — продолжить · «Разбор ответов» — по каждому игроку (или OK на имени в таблице)",
                 14f,
                 Palette.MUTED,
                 gravity = Gravity.CENTER
             ),
             LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(6) }
-        )
-
-        val isLastRound = state.roundIndex + 1 >= state.config.rounds
-        val continueButton = TvButton(
-            context,
-            if (isLastRound) "Показать итоги" else "Следующий раунд"
-        ) { callbacks.onContinue() }
-        column.addView(
-            continueButton,
-            LinearLayout.LayoutParams(WRAP_CONTENT, context.dp(52)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                topMargin = context.dp(10)
-            }
-        )
-        column.addView(
-            context.makeText("OK — продолжить", 16f, Palette.MUTED, gravity = Gravity.CENTER),
-            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(4) }
         )
         return BuiltScreen(column, continueButton)
     }
@@ -1277,6 +1306,20 @@ class TvRenderer(
         }
         leftCard.addView(View(context), LinearLayout.LayoutParams(1, 0, 1f))
 
+        val breakdownButton = TvButton(
+            context,
+            "Разбор ответов",
+            style = TvButtonStyle.SECONDARY,
+            compact = true
+        ) {
+            results.firstOrNull()?.let { showPlayerDetails(state, it.playerId) }
+        }
+        breakdownButton.setEnabledState(results.isNotEmpty())
+        leftCard.addView(
+            breakdownButton,
+            LinearLayout.LayoutParams(MATCH_PARENT, context.dp(46)).apply { bottomMargin = context.dp(8) }
+        )
+
         val againButton = TvButton(context, "Сыграть ещё") { callbacks.onContinue() }
         leftCard.addView(
             againButton,
@@ -1320,7 +1363,7 @@ class TvRenderer(
         )
         rightCard.addView(
             context.makeText(
-                "OK на имени игрока — разбор ответов",
+                "OK на имени игрока или «Разбор ответов» слева",
                 13f,
                 Palette.MUTED,
                 gravity = Gravity.CENTER
@@ -1342,7 +1385,11 @@ class TvRenderer(
     private fun buildPlayerDetails(
         state: GameStateSnapshot,
         standing: StandingDto,
-        details: List<AnsweredQuestionDto>
+        details: List<AnsweredQuestionDto>,
+        position: Int,
+        total: Int,
+        onPrev: (() -> Unit)?,
+        onNext: (() -> Unit)?
     ): BuiltScreen {
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -1365,7 +1412,8 @@ class TvRenderer(
         val titleCol = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         titleCol.addView(
             context.makeText(
-                if (state.phase == Phase.FINAL) "РАЗБОР ОТВЕТОВ" else "РАЗБОР ОТВЕТОВ · РАУНД ${state.roundIndex + 1}",
+                (if (state.phase == Phase.FINAL) "РАЗБОР ОТВЕТОВ" else "РАЗБОР ОТВЕТОВ · РАУНД ${state.roundIndex + 1}") +
+                    if (total > 1) " · ИГРОК ${position + 1} ИЗ $total" else "",
                 16f,
                 Palette.ACCENT,
                 bold = true,
@@ -1440,15 +1488,41 @@ class TvRenderer(
             LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = context.dp(8) }
         )
 
+        // Bottom controls: switch between players without leaving the breakdown,
+        // and return to the results. All three are plain D-pad buttons, so the
+        // breakdown is reachable from the remote even without touching table rows.
+        val controls = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        if (onPrev != null) {
+            val prevButton = TvButton(context, "‹ Пред.", style = TvButtonStyle.SECONDARY, compact = true) {
+                onPrev.invoke()
+            }
+            controls.addView(
+                prevButton,
+                LinearLayout.LayoutParams(0, context.dp(44), 0.8f).apply { marginEnd = context.dp(8) }
+            )
+        }
         val backButton = TvButton(context, "Назад к итогам", style = TvButtonStyle.SECONDARY, compact = true) {
             closePlayerDetails()
         }
-        column.addView(
+        controls.addView(
             backButton,
-            LinearLayout.LayoutParams(WRAP_CONTENT, context.dp(44)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                topMargin = context.dp(8)
+            LinearLayout.LayoutParams(0, context.dp(44), 1.4f)
+        )
+        if (onNext != null) {
+            val nextButton = TvButton(context, "След. ›", style = TvButtonStyle.SECONDARY, compact = true) {
+                onNext.invoke()
             }
+            controls.addView(
+                nextButton,
+                LinearLayout.LayoutParams(0, context.dp(44), 0.8f).apply { marginStart = context.dp(8) }
+            )
+        }
+        column.addView(
+            controls,
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(8) }
         )
         return BuiltScreen(column, firstCard ?: backButton)
     }
