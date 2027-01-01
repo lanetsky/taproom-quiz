@@ -126,7 +126,13 @@ class QuizServer(
         for (candidatePort in ports) {
             val candidate = HttpServer(candidatePort)
             try {
-                candidate.start(NanoHTTPD.SOCKET_READ_TIMEOUT, true)
+                // NanoHTTPD applies this socket read timeout to every accepted
+            // client socket. Its default 5 s was shorter than the 8 s phone
+            // heartbeat, so every idle WebSocket was killed by a read timeout
+            // and the phone silently reconnected every few seconds. Use a
+            // long timeout (> all heartbeat timeouts): stale connections are
+            // closed by our own heartbeat logic instead.
+            candidate.start(SOCKET_READ_TIMEOUT_MS, true)
                 bound = candidate
                 port = candidate.listeningPort
                 break
@@ -274,7 +280,13 @@ class QuizServer(
                     conn.closeQuietly()
                     handleClosed(conn)
                 } else {
-                    conn.pingHeartbeat()
+                    // Application-level keepalive text frame. The WebSocket
+                    // protocol Ping from NanoWSD was rejected by Chromium
+                    // (abnormal close 1006 every ~8 s, i.e. a quick "reconnect"
+                    // right on the heartbeat tick), so a tiny JSON message is
+                    // sent instead; the phone ignores unknown message types
+                    // but refreshes its liveness timestamp.
+                    conn.sendText(KEEPALIVE_JSON)
                 }
             }
         }
@@ -704,5 +716,8 @@ class QuizServer(
 
     companion object {
         const val DEFAULT_PORT = 8787
+        private const val KEEPALIVE_JSON = "{\"type\":\"keepalive\"}"
+        // Must exceed the longest heartbeat timeout (lobby: 5 min).
+        private const val SOCKET_READ_TIMEOUT_MS = 600_000
     }
 }

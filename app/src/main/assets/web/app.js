@@ -340,8 +340,12 @@
       you = msg.you || null;
       state = msg.state;
       if (Array.isArray(msg.themes)) themesCatalog = msg.themes;
-      hostModeSelect = false;
-      hostStartPending = false;
+      // Keep hostModeSelect across a reconnect in the lobby: a short socket
+      // blip must not throw the host out of the mode-selection screen.
+      if (state.phase !== 'LOBBY') {
+        hostModeSelect = false;
+        hostStartPending = false;
+      }
       hostNotice = '';
       var name = (you && you.name) || (joinRequest && joinRequest.name) || '';
       lsSet(KEY_NAME, name);
@@ -581,8 +585,9 @@
     }
   });
 
-  // Application-level heartbeat. The server also sends WebSocket Ping frames,
-  // so idle connections in the lobby are kept alive from both sides.
+  // Application-level heartbeat: the phone sends "ping" and the server sends
+  // a tiny {"type":"keepalive"} text frame; idle connections stay alive from
+  // both sides without WebSocket Ping frames.
   window.setInterval(function () {
     if (!inSession || fatalJoin) return;
     probeConnection();
