@@ -38,8 +38,8 @@ class QuestionBankTest {
             listOf("Общие знания", "Музыка", "Кино", "Видеоигры", "История", "Наука и техника", "География"),
             bank.themes.map { it.title }
         )
-        // At least 1000 questions in every theme: a single theme lasts 60+
-        // games (15 questions per game) without repeating a question.
+        // At least 1000 questions in every theme: a single theme lasts 40+
+        // games (25 questions per game) without repeating a question.
         val minCounts = mapOf(
             "general" to 1000,
             "music" to 1000,
@@ -124,11 +124,11 @@ class QuestionBankTest {
         try {
             QuestionBankCodec.validateBank(
                 QuestionBank(1, listOf(goodTheme)),
-                GameConfig(rounds = 3, questionsPerRound = 5)
+                GameConfig()
             )
             fail("Not enough themes must be rejected")
         } catch (e: IllegalArgumentException) {
-            assertTrue(e.message!!.contains("минимум 3 тем"))
+            assertTrue(e.message!!.contains("минимум 5 тем"))
         }
     }
 }

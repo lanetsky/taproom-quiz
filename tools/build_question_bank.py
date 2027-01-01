@@ -332,13 +332,17 @@ def add_science(builder: ThemeBuilder):
         rng.shuffle(candidates)
         return candidates[:3]
 
-    # Only one periodic-table question per element (name -> symbol) and no
-    # reverse/atomic-number questions: science should be about physics,
-    # astronomy, biology, chemistry, math, geology and technology, not just
-    # reciting Mendeleev's table. Generated questions that exactly repeat a
-    # hand-written one are skipped by the builder's text check.
+    # Science should be about physics, astronomy, biology, chemistry, math,
+    # geology and especially inventions/technology, not reciting Mendeleev's
+    # table. Generated periodic-table questions (name -> symbol) are limited
+    # to 20 widely known elements; the rest of the science bank is hand-written.
+    # Generated questions that exactly repeat a hand-written one are skipped by
+    # the builder's text check.
+    element_numbers = {1, 2, 6, 7, 8, 11, 13, 14, 15, 16, 17, 19, 20, 26, 29, 47, 79, 80, 82, 92}
     for e in elements:
         number, symbol, name = e["number"], e["symbol"], e["name"]
+        if number not in element_numbers:
+            continue
         builder.add(
             f"science-element-{number:03d}-symbol",
             f"Какой химический символ соответствует элементу {name}?",
@@ -408,9 +412,21 @@ def add_cinema(builder: ThemeBuilder):
         if title_counts[normalize(title)] != 1:
             continue
 
-        # Skip films already covered by hand-written questions.
-        if any(re.search(rf"(?<!\w){re.escape(normalize(title))}(?!\w)", normalize(q["text"])) for q in builder.questions):
-            continue
+        # A film is skipped for a given generated question type when a
+        # hand-written (or earlier generated) question about the same film
+        # already covers that aspect — e.g. a plot question about a film must
+        # not suppress its generated year/director/country questions.
+        title_pattern = re.compile(rf"(?<!\w){re.escape(normalize(title))}(?!\w)")
+        mentions = [t for t in builder.used_texts if title_pattern.search(t)]
+
+        def aspect_covered(pattern: str) -> bool:
+            aspect = re.compile(pattern)
+            return any(aspect.search(t) for t in mentions)
+
+        year_covered = aspect_covered(r"год|вышел|вышла|вышло|вышедш|премьер")
+        director_covered = aspect_covered(r"режисс|снял|сняла|поставил")
+        composer_covered = aspect_covered(r"композитор|музык|саундтрек|партитур")
+        country_covered = aspect_covered(r"стран")
 
         added_here = False
 
@@ -423,36 +439,39 @@ def add_cinema(builder: ThemeBuilder):
         year_suffix = f" ({year_label})" if unique_year else ""
 
         # Release year (nearby years as distractors).
-        if unique_year:
+        if unique_year and not year_covered:
             years = [str(y) for y in range(max(1900, year - 6), min(2026, year + 6) + 1) if y != year]
             if len(years) >= 3:
                 distractors = rng.sample(years, 3)
                 if builder.add(f"cinema-wd-{qid}-year", f"В каком году вышел фильм «{title}»?", year_label, distractors):
                     added_here = True
 
-        if len(f["directors"]) == 1 and len(director_pool) >= 4:
-            builder.add(
+        if len(f["directors"]) == 1 and len(director_pool) >= 4 and not director_covered:
+            if builder.add(
                 f"cinema-wd-{qid}-director",
                 f"Кто режиссёр фильма «{title}»{year_suffix}?",
                 f["directors"][0],
                 pick(director_pool, f["directors"][0]),
-            )
+            ):
+                added_here = True
 
-        if len(f["composers"]) == 1 and len(composer_pool) >= 4:
-            builder.add(
+        if len(f["composers"]) == 1 and len(composer_pool) >= 4 and not composer_covered:
+            if builder.add(
                 f"cinema-wd-{qid}-composer",
                 f"Кто написал музыку к фильму «{title}»{year_suffix}?",
                 f["composers"][0],
                 pick(composer_pool, f["composers"][0]),
-            )
+            ):
+                added_here = True
 
-        if len(f["countries"]) == 1 and len(country_pool) >= 4:
-            builder.add(
+        if len(f["countries"]) == 1 and len(country_pool) >= 4 and not country_covered:
+            if builder.add(
                 f"cinema-wd-{qid}-country",
                 f"В какой стране был снят фильм «{title}»{year_suffix}?",
                 f["countries"][0],
                 pick(country_pool, f["countries"][0]),
-            )
+            ):
+                added_here = True
 
         if added_here:
             used += 1

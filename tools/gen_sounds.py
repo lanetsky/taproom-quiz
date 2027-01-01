@@ -4,10 +4,11 @@
 app/src/main/res/raw/.
 
 The short effects are tiny mono 16-bit / 16 kHz WAV built from a few sine
-partials with click-free envelopes; the seamless 24-second ambient loop for
-questions is rendered with numpy and encoded to OGG Vorbis with ffmpeg, so the
-whole set adds only ~250 KB to the APK and no external audio assets or licences
-are needed.
+partials with click-free envelopes; the seamless 24-second understated jazz
+loop for questions (soft Rhodes chords, walking bass, brushes, sparse
+vibraphone) is rendered with numpy and encoded to OGG Vorbis with ffmpeg, so
+the whole set adds only ~130 KB to the APK and no external audio assets or
+licences are needed.
 
 Countdown ticks use a single base tick sample: SoundPool's playback rate
 pitches it up across the last ten seconds.
@@ -129,20 +130,38 @@ def build_all():
 
 BG_RATE = 22050
 BG_SECONDS = 24.0
-BG_BEAT = 0.75  # 80 BPM: 8 beats (6 s) per chord, 32 beats total
+BG_BEAT = 0.75  # 80 BPM: 8 bars of 4 beats (3 s each), 8 bars total
+BG_BAR = BG_BEAT * 4
 
-# A minor colour progression: Am7 - Fmaj7 - Cmaj7 - G6.
-BG_CHORDS = [
-    ("Am7", 110.00, [110.00, 164.81, 261.63, 392.00],
-     [220.00, 261.63, 329.63, 392.00]),
-    ("Fmaj7", 87.31, [87.31, 130.81, 220.00, 329.63],
-     [174.61, 220.00, 261.63, 329.63]),
-    ("Cmaj7", 130.81, [130.81, 196.00, 329.63, 493.88],
-     [261.63, 329.63, 392.00, 493.88]),
-    ("G6", 98.00, [98.00, 146.83, 246.94, 329.63],
-     [196.00, 246.94, 293.66, 329.63]),
+
+def _mtof(midi):
+    return 440.0 * (2.0 ** ((midi - 69) / 12.0))
+
+
+# An understated jazz turnaround in C: ii-V-I-vi, then ii-V-iii-VI7.
+# Each bar: (name, Rhodes voicing MIDI notes, walking bass MIDI notes).
+BG_BARS = [
+    ("Dm9", [50, 53, 57, 60, 64], [38, 41, 45, 47]),
+    ("G9", [55, 59, 62, 65, 69], [43, 47, 50, 52]),
+    ("Cmaj9", [48, 52, 55, 59, 62], [36, 40, 43, 47]),
+    ("Am9", [57, 60, 64, 67, 71], [45, 48, 52, 50]),
+    ("Dm9", [50, 53, 57, 60, 64], [38, 41, 45, 47]),
+    ("G9", [55, 59, 62, 65, 69], [43, 47, 50, 52]),
+    ("Em7", [52, 55, 59, 62], [40, 43, 47, 50]),
+    ("A13", [57, 61, 66, 67], [45, 49, 52, 50]),
 ]
-BG_ARP_PATTERN = [0, 1, 2, 1, 3, 2, 1, None]
+
+# Sparse vibraphone answers (bar index, beat offset, MIDI note, amplitude).
+BG_VIBES = [
+    (0, 2.0, 69, 0.050),
+    (1, 1.5, 71, 0.045),
+    (2, 1.5, 74, 0.050),
+    (3, 2.0, 72, 0.042),
+    (4, 2.5, 65, 0.046),
+    (5, 1.5, 67, 0.048),
+    (6, 1.5, 71, 0.050),
+    (7, 2.0, 66, 0.045),
+]
 
 
 def _wrap_add(buf, start_seconds, samples):
@@ -175,46 +194,80 @@ def _note(freq, duration, amp, attack, decay, release, partials, detune=0.0):
     return amp * env * tone
 
 
+def _brush_swish(duration, amp, seed):
+    """Soft brushed-snare swish: band-limited noise with a short envelope."""
+    rng = np.random.default_rng(seed)
+    n = int(round(duration * BG_RATE))
+    noise = rng.standard_normal(n)
+    smooth = np.convolve(noise, np.ones(9) / 9.0, mode="same")
+    band = noise - smooth
+    t = np.arange(n) / BG_RATE
+    env = np.clip(t / 0.025, 0.0, 1.0) * np.exp(-t / 0.075)
+    env *= np.clip((duration - t) / 0.04, 0.0, 1.0)
+    return amp * env * band
+
+
+def _ride_ping(freq, amp):
+    """Tiny metallic brush-ride tick built from inharmonic partials."""
+    return _note(
+        freq, 0.35, amp=amp, attack=0.002, decay=0.055, release=0.08,
+        partials=((1, 1.0), (1.47, 0.5), (2.09, 0.3), (2.56, 0.18)),
+    )
+
+
 def build_background_loop():
     total = int(round(BG_SECONDS * BG_RATE))
     buf = np.zeros(total, dtype=np.float64)
-    chord_seconds = BG_SECONDS / len(BG_CHORDS)
+    assert len(BG_BARS) * BG_BAR == BG_SECONDS
 
-    for index, (_name, bass, pad_notes, arp_notes) in enumerate(BG_CHORDS):
-        chord_start = index * chord_seconds
+    for bar_index, (_name, voicing, bass_line) in enumerate(BG_BARS):
+        bar_start = bar_index * BG_BAR
 
-        # Warm pad: slow attack/release, slight detune, wraps around the seam.
-        for freq in pad_notes:
-            pad = _note(
-                freq, chord_seconds + 1.4, amp=0.034,
-                attack=1.1, decay=0.0, release=1.5,
-                partials=((1, 1.0), (2, 0.16), (3, 0.04)), detune=0.0016,
-            )
-            _wrap_add(buf, chord_start - 0.35, pad)
+        # Soft Rhodes-like electric piano comping: one warm chord on beat 1
+        # and a quieter syncopated answer on the "and of 3".
+        for hit_beat, hit_amp in ((0.0, 1.0), (2.5, 0.48)):
+            for midi in voicing:
+                chord_note = _note(
+                    _mtof(midi), 1.9, amp=0.024 * hit_amp,
+                    attack=0.012, decay=0.85, release=0.35,
+                    partials=((1, 1.0), (2, 0.34), (3, 0.10), (4, 0.04)),
+                    detune=0.0007,
+                )
+                _wrap_add(buf, bar_start + hit_beat * BG_BEAT, chord_note)
 
-        # Soft bass pulse on the first and fifth beat of each chord.
-        for beat in (0, 4):
+        # Walking upright bass: one soft plucked quarter note per beat.
+        for beat, midi in enumerate(bass_line):
             bass_note = _note(
-                bass, 3.0, amp=0.150, attack=0.07, decay=1.15, release=0.5,
-                partials=((1, 1.0), (2, 0.14)),
+                _mtof(midi), 0.74, amp=0.155, attack=0.010,
+                decay=0.42, release=0.10,
+                partials=((1, 1.0), (2, 0.32), (3, 0.09), (4, 0.03)),
             )
-            _wrap_add(buf, chord_start + beat * BG_BEAT, bass_note)
+            _wrap_add(buf, bar_start + beat * BG_BEAT, bass_note)
 
-        # Sparse plucked arpeggio with two quiet echoes.
-        for step, tone_index in enumerate(BG_ARP_PATTERN):
-            if tone_index is None:
-                continue
-            freq = arp_notes[tone_index]
-            accent = 1.12 if step in (0, 4) else 0.9
-            pluck = _note(
-                freq, 1.05, amp=0.165 * accent, attack=0.008,
-                decay=0.32, release=0.25,
-                partials=((1, 1.0), (2, 0.24), (3, 0.08)),
+        # Brushes on 2 and 4, plus a quiet ride pulse on every beat.
+        for beat in (1.0, 3.0):
+            _wrap_add(
+                buf,
+                bar_start + beat * BG_BEAT,
+                _brush_swish(0.24, 0.030, seed=bar_index * 10 + int(beat)),
             )
-            start = chord_start + step * BG_BEAT
-            _wrap_add(buf, start, pluck)
-            _wrap_add(buf, start + BG_BEAT, pluck * 0.30)
-            _wrap_add(buf, start + 2 * BG_BEAT, pluck * 0.12)
+        for beat in (0.0, 1.0, 2.0, 3.0):
+            _wrap_add(
+                buf,
+                bar_start + beat * BG_BEAT,
+                _ride_ping(3100.0, 0.014 if beat in (0.0, 2.0) else 0.010),
+            )
+
+    # Sparse vibraphone answers, wrapped around the loop seam.
+    for bar_index, beat, midi, amp in BG_VIBES:
+        vibe = _note(
+            _mtof(midi), 1.25, amp=amp, attack=0.006,
+            decay=0.55, release=0.25,
+            partials=((1, 1.0), (4, 0.20), (10, 0.05)),
+        )
+        t = np.arange(len(vibe)) / BG_RATE
+        vibe *= 0.86 + 0.14 * np.sin(2 * np.pi * 4.6 * t)
+        _wrap_add(buf, bar_index * BG_BAR + beat * BG_BEAT, vibe)
 
     # Gentle low-pass smoothing keeps the loop soft behind a question.
     kernel = np.hanning(31)

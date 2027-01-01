@@ -957,7 +957,9 @@
       el(
         'p',
         'mode-hint',
-        s.config.rounds + ' раунда × ' + s.config.questionsPerRound + ' вопросов · ' +
+        s.config.rounds + ' ' + plural(s.config.rounds, 'раунд', 'раунда', 'раундов') +
+          ' × ' + s.config.questionsPerRound + ' ' +
+          plural(s.config.questionsPerRound, 'вопрос', 'вопроса', 'вопросов') + ' · ' +
           totalQuestions + ' ' + plural(totalQuestions, 'вопрос', 'вопроса', 'вопросов') +
           ' · ' + Math.round(s.config.questionDurationMs / 1000) + ' секунд на вопрос'
       )
@@ -966,7 +968,12 @@
       buildModeButton(
         null,
         'Микс',
-        s.config.rounds + ' разные случайные темы'
+        s.config.rounds + ' ' + plural(
+          s.config.rounds,
+          'разная случайная тема',
+          'разные случайные темы',
+          'разных случайных тем'
+        )
       )
     );
 

@@ -259,7 +259,7 @@ class QuizSounds(context: Context) {
 
     private companion object {
         const val TAG = "TaproomQuiz"
-        const val BG_VOLUME = 0.42f
+        const val BG_VOLUME = 0.34f
         const val BG_FADE_STEP = BG_VOLUME / 9f
         const val BG_FADE_MS = 40L
     }

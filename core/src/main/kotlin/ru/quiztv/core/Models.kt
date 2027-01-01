@@ -3,7 +3,7 @@ package ru.quiztv.core
 const val MAX_PLAYERS = 12
 
 data class GameConfig(
-    val rounds: Int = 3,
+    val rounds: Int = 5,
     val questionsPerRound: Int = 5,
     val questionDurationMs: Long = 30_000L,
     val revealDurationMs: Long = 5_000L,

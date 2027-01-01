@@ -430,8 +430,8 @@ class TvRenderer(
         )
         column.addView(titleRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         val modeHint = context.makeText(
-            "«Микс» — 3 разные случайные темы. Или выберите тему — все 3 раунда по ней.\n" +
-                "Каждая игра: 3 раунда × 5 вопросов · 15 вопросов · 30 секунд на вопрос.",
+            "«Микс» — 5 разных случайных тем. Или выберите тему — все 5 раундов по ней.\n" +
+                "Каждая игра: 5 раундов × 5 вопросов · 25 вопросов · 30 секунд на вопрос.",
             if (compact) 14f else 16f,
             Palette.SECONDARY
         )
@@ -455,7 +455,7 @@ class TvRenderer(
         val mixCard = TvSelectableCard(
             context,
             "Микс",
-            "3 разные случайные темы · 15 вопросов"
+            "5 разных случайных тем · 25 вопросов"
         ) { callbacks.onSelectMode(GameMode.Mix) }
         content.addView(
             mixCard,
@@ -635,7 +635,7 @@ class TvRenderer(
         )
         brandText.addView(
             context.makeText(
-                "3 раунда × 5 вопросов · 30 секунд · 7 тем",
+                "5 раундов × 5 вопросов · 30 секунд · 7 тем",
                 16f,
                 Palette.ACCENT_LIGHT,
                 bold = true

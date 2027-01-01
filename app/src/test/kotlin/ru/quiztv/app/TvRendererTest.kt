@@ -36,7 +36,9 @@ class TvRendererTest {
     private val rounds = listOf(
         RoundInfoDto("cinema", "Кино"),
         RoundInfoDto("music", "Музыка"),
-        RoundInfoDto("general", "Общие знания")
+        RoundInfoDto("general", "Общие знания"),
+        RoundInfoDto("games", "Видеоигры"),
+        RoundInfoDto("history", "История")
     )
     private val question = PublicQuestion(
         text = "Кто снял фильм «Титаник» (1997)?",
@@ -275,7 +277,7 @@ class TvRendererTest {
         renderer.updateCountdown()
         layout(renderer)
         var texts = collectTexts(renderer.rootView)
-        assertTrue(texts.any { it == "РАУНД 1 ИЗ 3" })
+        assertTrue(texts.any { it == "РАУНД 1 ИЗ 5" })
         assertTrue(texts.any { it == "Кино" })
         assertTrue(texts.any { it.startsWith("Начинаем через") })
 
@@ -294,7 +296,7 @@ class TvRendererTest {
         renderer.updateCountdown()
         layout(renderer)
         texts = collectTexts(renderer.rootView)
-        assertTrue(texts.any { it == "РАУНД 2/3 · МУЗЫКА" })
+        assertTrue(texts.any { it == "РАУНД 2/5 · МУЗЫКА" })
         assertTrue(texts.any { it == "Вопрос 3 из 5" })
         assertTrue(texts.any { it == "Ответили: 1 из 2" })
         assertTrue(texts.any { it == question.text })
@@ -353,7 +355,7 @@ class TvRendererTest {
         )
         layout(renderer)
         texts = collectTexts(renderer.rootView)
-        assertTrue(texts.any { it == "Итоги раунда 1 из 3" })
+        assertTrue(texts.any { it == "Итоги раунда 1 из 5" })
         assertTrue(texts.any { it == "Тема: Кино" })
         assertTrue(texts.any { it.contains("Игрок 12") })
         assertTrue(button(renderer, "Следующий раунд").isEnabled)
@@ -380,11 +382,11 @@ class TvRendererTest {
         assertTrue(texts.any { it.contains("Игрок 12") })
         assertTrue(button(renderer, "Сыграть ещё").isEnabled)
 
-        // Last round uses the "show final results" label.
+        // Last (fifth) round uses the "show final results" label.
         renderer.render(
             snapshot(
                 Phase.ROUND_RESULT,
-                roundIndex = 2,
+                roundIndex = 4,
                 roundResults = standings(3, roundColumn = true)
             ),
             null
@@ -514,13 +516,13 @@ class TvRendererTest {
         val texts = collectTexts(renderer.rootView)
         assertTrue(texts.any { it == "Выберите режим" })
         assertTrue(texts.any { it == "Микс" })
-        assertTrue(texts.any { it.contains("3 разные случайные темы") })
+        assertTrue(texts.any { it.contains("5 разных случайных тем") })
         themes.forEach { theme ->
             assertTrue("Theme tile missing: ${theme.title}", texts.any { it == theme.title })
         }
         // The game format is explained once above, not repeated on every theme card.
-        assertEquals(0, texts.count { it == "3 раунда · 15 вопросов" })
-        assertTrue(texts.any { it.contains("3 раунда × 5 вопросов") && it.contains("15 вопросов") && it.contains("30 секунд на вопрос") })
+        assertEquals(0, texts.count { it == "5 раундов · 25 вопросов" })
+        assertTrue(texts.any { it.contains("5 раундов × 5 вопросов") && it.contains("25 вопросов") && it.contains("30 секунд на вопрос") })
         assertTrue(texts.none { it.contains("60 вопросов") || it.contains("100 вопросов") || it.contains("112 вопросов") })
         assertTrue(texts.any { it.contains("«Назад» — вернуться в лобби") })
     }
@@ -562,7 +564,7 @@ class TvRendererTest {
         var texts = collectTexts(renderer.rootView)
         assertTrue(texts.any { it == "ПАУЗА" })
         assertTrue(texts.any { it == "Игра приостановлена" })
-        assertTrue(texts.any { it.contains("Раунд 1 из 3") && it.contains("вопрос 2 из 5") })
+        assertTrue(texts.any { it.contains("Раунд 1 из 5") && it.contains("вопрос 2 из 5") })
         assertTrue(texts.any { it.contains("Таймер остановлен") })
         assertTrue(button(renderer, "Продолжить").isEnabled)
 
@@ -596,7 +598,7 @@ class TvRendererTest {
         layout(renderer)
         texts = collectTexts(renderer.rootView)
         assertTrue(texts.any { it == "Игра приостановлена" })
-        assertTrue(texts.any { it.contains("Раунд 1 из 3") && it.contains("Кино") })
+        assertTrue(texts.any { it.contains("Раунд 1 из 5") && it.contains("Кино") })
         assertTrue(button(renderer, "Продолжить").isEnabled)
     }
 
@@ -636,8 +638,8 @@ class TvRendererTest {
             )
         }
 
-        // Final standings on a narrow TV: all 15 answer marks must fit the row.
-        val narrowMarks = List(15) { i ->
+        // Final standings on a narrow TV: all 25 answer marks must fit the row.
+        val narrowMarks = List(25) { i ->
             AnswerMarkDto(correct = i % 2 == 0, answered = i % 3 != 0, points = 0, chosenIndex = 0)
         }
         val narrowStandings = (1..12).map { place ->
@@ -709,7 +711,7 @@ class TvRendererTest {
             assertFalse("Focused button must not scale", btn.scaleX != 1f || btn.scaleY != 1f)
         }
 
-        val card = TvSelectableCard(context, "Микс", "3 темы") {}
+        val card = TvSelectableCard(context, "Микс", "5 тем") {}
         assertTrue(card.background.isStateful)
         card.background.setState(intArrayOf())
         val cardDefault = card.background.current
