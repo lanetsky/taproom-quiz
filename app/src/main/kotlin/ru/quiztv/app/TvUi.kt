@@ -199,13 +199,19 @@ class TvButton(
         // focused button becomes a pure-white plate with a thick amber border
         // and dark text. No scaling is used, so a button near the screen edge
         // never grows outside the TV safe area.
-        val focusBackground = context.roundedBackground(Palette.FOCUS_BG, 14f, Palette.ACCENT, 5f)
-        val idleBackground = if (style == TvButtonStyle.PRIMARY) {
-            context.roundedBackground(Palette.ACCENT, 14f)
-        } else {
-            context.roundedBackground(Palette.CARD, 14f, Palette.BORDER_LIGHT, 1.5f)
-        }
+        // Focus is an outline, not a repaint: the button keeps its colour and
+        // gets a crisp white 3 dp border (primary also brightens a little).
         val idleTextColor = if (style == TvButtonStyle.PRIMARY) Palette.DARK_TEXT else Palette.TEXT
+        val focusBackground = if (style == TvButtonStyle.PRIMARY) {
+            context.roundedBackground(Palette.ACCENT_LIGHT, 12f, Color.WHITE, 3f)
+        } else {
+            context.roundedBackground(Palette.CARD_2, 12f, Color.WHITE, 3f)
+        }
+        val idleBackground = if (style == TvButtonStyle.PRIMARY) {
+            context.roundedBackground(Palette.ACCENT, 12f)
+        } else {
+            context.roundedBackground(Color.TRANSPARENT, 12f, Palette.BORDER_LIGHT, 1.5f)
+        }
         setTextColor(
             ColorStateList(
                 arrayOf(
@@ -214,7 +220,7 @@ class TvButton(
                     intArrayOf(android.R.attr.state_pressed),
                     intArrayOf()
                 ),
-                intArrayOf(Palette.MUTED, Palette.DARK_TEXT, Palette.DARK_TEXT, idleTextColor)
+                intArrayOf(Palette.MUTED, idleTextColor, idleTextColor, idleTextColor)
             )
         )
         enabledBackground = StateListDrawable().apply {
@@ -222,10 +228,8 @@ class TvButton(
             addState(intArrayOf(android.R.attr.state_focused), focusBackground)
             addState(intArrayOf(), idleBackground)
         }
-        // Disabled buttons are transparent with a thin outline (no coloured
-        // fill at all): in an empty lobby "Начать игру" looks clearly hollow
-        // and inactive instead of being filled with some colour.
-        disabledBackground = context.roundedBackground(Color.TRANSPARENT, 14f, Palette.BORDER, 1.5f)
+        // Disabled buttons are transparent with a thin outline (no filled colour).
+        disabledBackground = context.roundedBackground(Color.TRANSPARENT, 12f, Palette.BORDER, 1.5f)
 
         background = enabledBackground
         setOnClickListener { if (enabledState) onClick() }
@@ -265,19 +269,19 @@ class TvSelectableCard(
         background = StateListDrawable().apply {
             addState(
                 intArrayOf(android.R.attr.state_pressed),
-                context.roundedBackground(Palette.FOCUS_CARD_BG, 16f, Palette.ACCENT_LIGHT, 5f)
+                context.roundedBackground(Palette.CARD_2, 12f, Palette.ACCENT_LIGHT, 3f)
             )
             addState(
                 intArrayOf(android.R.attr.state_focused),
-                context.roundedBackground(Palette.FOCUS_CARD_BG, 16f, Palette.ACCENT_LIGHT, 5f)
+                context.roundedBackground(Palette.CARD_2, 12f, Palette.ACCENT_LIGHT, 3f)
             )
             addState(
                 intArrayOf(),
-                context.roundedBackground(Palette.CARD, 16f, Palette.BORDER, 1.5f)
+                context.roundedBackground(Palette.CARD, 12f, Palette.BORDER, 1f)
             )
         }
         val subtitleText = subtitle?.trim().orEmpty()
-        minimumHeight = context.dp(if (subtitleText.isEmpty()) 58 else 76)
+        minimumHeight = context.dp(if (subtitleText.isEmpty()) 54 else 72)
         titleView = context.makeText(
             title,
             if (subtitleText.isEmpty()) 23f else 22f,
@@ -319,17 +323,17 @@ class OptionCard(context: Context) : LinearLayout(context) {
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(context.dp(14), context.dp(10), context.dp(14), context.dp(10))
+        setPadding(context.dp(12), context.dp(8), context.dp(12), context.dp(8))
 
-        badge = context.makeText("А", 22f, Palette.BG, bold = true, gravity = Gravity.CENTER)
+        badge = context.makeText("А", 17f, Palette.BG, bold = true, gravity = Gravity.CENTER)
         badge.gravity = Gravity.CENTER
-        addView(badge, LayoutParams(context.dp(40), context.dp(40)))
+        addView(badge, LayoutParams(context.dp(30), context.dp(30)))
 
-        optionText = context.makeText("", 22f, Palette.TEXT, weight = 500)
+        optionText = context.makeText("", 20f, Palette.TEXT, weight = 500)
         optionText.maxLines = 3
         optionText.ellipsize = android.text.TextUtils.TruncateAt.END
         optionText.setAutoSizeTextTypeUniformWithConfiguration(
-            16, 24, 1, TypedValue.COMPLEX_UNIT_SP
+            15, 22, 1, TypedValue.COMPLEX_UNIT_SP
         )
         val textParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
         textParams.marginStart = context.dp(14)
@@ -349,34 +353,37 @@ class OptionCard(context: Context) : LinearLayout(context) {
         badge.text = Palette.OPTION_LETTERS.getOrElse(index) { "?" }
         badge.background = context.roundedBackground(
             Palette.OPTION_COLORS.getOrElse(index) { Palette.BORDER },
-            10f
+            6f
         )
         badge.setTextColor(Palette.BG)
         optionText.text = text
         optionText.setTextColor(Palette.TEXT)
         countText.visibility = GONE
-        background = context.roundedBackground(Palette.CARD_2, 16f, Palette.BORDER, 1.5f)
+        background = context.roundedBackground(Palette.CARD, 10f, Palette.BORDER, 1f)
     }
 
     fun bindReveal(index: Int, text: String, isCorrect: Boolean, chosenCount: Int) {
         badge.text = Palette.OPTION_LETTERS.getOrElse(index) { "?" }
+        // Letter badges keep their per-option colours in every phase, exactly
+        // like on the phone; the card tint/marker shows right or wrong.
+        badge.background = context.roundedBackground(
+            Palette.OPTION_COLORS.getOrElse(index) { Palette.BORDER },
+            6f
+        )
+        badge.setTextColor(Palette.BG)
         optionText.text = text
         countText.text = "Выбрали: $chosenCount"
         countText.visibility = VISIBLE
         if (isCorrect) {
             alpha = 1f
-            badge.background = context.roundedBackground(Palette.GREEN, 10f)
-            badge.setTextColor(Color.WHITE)
             optionText.setTextColor(Palette.TEXT)
             countText.setTextColor(Palette.GREEN_TEXT)
-            background = context.roundedBackground(Palette.GREEN_BG, 16f, Palette.GREEN_BORDER, 2.5f)
+            background = context.roundedBackground(Palette.GREEN_BG, 10f, Palette.GREEN_BORDER, 2f)
         } else {
-            alpha = 0.62f
-            badge.background = context.roundedBackground(Palette.DISABLED, 10f)
-            badge.setTextColor(Palette.TEXT)
+            alpha = 0.45f
             optionText.setTextColor(Palette.SECONDARY)
             countText.setTextColor(Palette.MUTED)
-            background = context.roundedBackground(Palette.CARD_3, 16f, Palette.BORDER, 1f)
+            background = context.roundedBackground(Palette.CARD, 10f, Palette.BORDER, 1f)
         }
     }
 }

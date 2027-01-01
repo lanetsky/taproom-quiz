@@ -252,6 +252,8 @@ class TvRenderer(
         val duration = timedDuration.coerceAtLeast(1L)
         val remaining = (timedDeadline - SystemClock.uptimeMillis()).coerceIn(0L, duration)
         view.text = timerFormatter?.invoke(remaining).orEmpty()
+        // The last 10 seconds turn red — the only colour accent on the screen.
+        view.setTextColor(if (remaining <= 10_000L) Palette.RED else Palette.TEXT)
         progressView?.progress = ((remaining * 1000L) / duration).toInt()
     }
 
@@ -503,12 +505,7 @@ class TvRenderer(
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            background = context.gradientBackground(
-                intArrayOf(Palette.HERO_START, Palette.HERO_END),
-                radiusDp = 24f,
-                strokeColor = Color.argb(41, 170, 200, 255),
-                strokeDp = 1f
-            )
+            background = context.roundedBackground(Palette.CARD, 12f, Palette.BORDER, 1f)
             setPadding(context.dp(36), context.dp(26), context.dp(36), context.dp(24))
         }
         card.addView(
@@ -603,7 +600,7 @@ class TvRenderer(
         brandText.addView(
             context.makeText(
                 "Taproom Quiz",
-                34f,
+                42f,
                 Palette.TEXT,
                 bold = true,
                 letterSpacing = -0.02f,
@@ -612,11 +609,10 @@ class TvRenderer(
         )
         brandText.addView(
             context.makeText(
-                "3 РАУНДА × 5 ВОПРОСОВ · 30 СЕКУНД · 7 ТЕМ",
-                14f,
+                "3 раунда × 5 вопросов · 30 секунд · 7 тем",
+                16f,
                 Palette.ACCENT_LIGHT,
-                bold = true,
-                letterSpacing = 0.06f
+                bold = true
             ),
             LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = context.dp(3) }
         )
@@ -646,7 +642,7 @@ class TvRenderer(
         val leftCard = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            background = context.roundedBackground(Palette.CARD, 22f, Palette.BORDER, 1f)
+            background = context.roundedBackground(Palette.CARD, 12f, Palette.BORDER, 1f)
             setPadding(context.dp(14), context.dp(14), context.dp(14), context.dp(12))
         }
         contentRow.addView(
@@ -655,7 +651,7 @@ class TvRenderer(
         )
 
         val qrFrame = FrameLayout(context).apply {
-            background = context.roundedBackground(Color.WHITE, 16f)
+            background = context.roundedBackground(Color.WHITE, 10f)
             setPadding(qrPaddingPx, qrPaddingPx, qrPaddingPx, qrPaddingPx)
         }
         val qrInnerPx = (qrSizePx - qrPaddingPx * 2).coerceAtLeast(64)
@@ -714,7 +710,7 @@ class TvRenderer(
         // ---- right: joined players
         val rightCard = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = context.roundedBackground(Palette.CARD, 22f, Palette.BORDER, 1f)
+            background = context.roundedBackground(Palette.CARD, 12f, Palette.BORDER, 1f)
             setPadding(context.dp(18), context.dp(14), context.dp(18), context.dp(12))
         }
         contentRow.addView(
@@ -727,7 +723,7 @@ class TvRenderer(
             gravity = Gravity.CENTER_VERTICAL
         }
         playersHeader.addView(
-            context.makeText("ИГРОКИ", 18f, Palette.ACCENT, bold = true, letterSpacing = 0.08f),
+            context.makeText("Игроки", 18f, Palette.ACCENT, bold = true),
             LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
         )
         playersHeader.addView(
@@ -858,9 +854,9 @@ class TvRenderer(
                     )
                     chip.maxLines = 1
                     chip.ellipsize = TextUtils.TruncateAt.END
-                    chip.setPadding(context.dp(12), context.dp(6), context.dp(12), context.dp(6))
+                    chip.setPadding(context.dp(10), context.dp(5), context.dp(10), context.dp(5))
                     chip.background = context.roundedBackground(
-                        Palette.CARD_2, 12f, Palette.BORDER, 1f
+                        Palette.CARD, 8f, Palette.BORDER, 1f
                     )
                     val lp = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
                     val m = context.dp(3)
@@ -902,12 +898,7 @@ class TvRenderer(
         val hero = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            background = context.gradientBackground(
-                intArrayOf(Palette.HERO_START, Palette.HERO_END),
-                radiusDp = 22f,
-                strokeColor = Color.argb(41, 170, 200, 255),
-                strokeDp = 1f
-            )
+            background = context.roundedBackground(Palette.CARD, 12f, Palette.BORDER, 1f)
             setPadding(context.dp(32), context.dp(26), context.dp(32), context.dp(24))
         }
         hero.addView(
@@ -1039,8 +1030,8 @@ class TvRenderer(
             ),
             LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = context.dp(18) }
         )
-        val timerText = context.makeText("", 26f, Palette.TEXT, bold = true, gravity = Gravity.END)
-        timerText.minWidth = context.dp(64)
+        val timerText = context.makeText("", 32f, Palette.TEXT, bold = true, gravity = Gravity.END)
+        timerText.minWidth = context.dp(72)
         header.addView(timerText, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         val pauseButton = TvButton(
             context,
@@ -1059,7 +1050,7 @@ class TvRenderer(
         val progress = makeProgressBar()
         column.addView(
             progress,
-            LinearLayout.LayoutParams(MATCH_PARENT, context.dp(8)).apply { topMargin = context.dp(10) }
+            LinearLayout.LayoutParams(MATCH_PARENT, context.dp(3)).apply { topMargin = context.dp(8) }
         )
 
         val questionView = context.makeText(
@@ -1104,12 +1095,10 @@ class TvRenderer(
             val footer = context.makeText(
                 "",
                 16f,
-                Palette.ACCENT_LIGHT,
+                Palette.MUTED,
                 bold = true,
                 gravity = Gravity.CENTER
             )
-            footer.setPadding(context.dp(16), context.dp(6), context.dp(16), context.dp(6))
-            footer.background = context.roundedBackground(Palette.ACCENT_SOFT, 999f)
             column.addView(
                 footer,
                 LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
@@ -1178,8 +1167,8 @@ class TvRenderer(
         }
         header.addView(
             context.makeText(
-                "ИТОГИ РАУНДА ${state.roundIndex + 1} ИЗ ${state.config.rounds}",
-                28f,
+                "Итоги раунда ${state.roundIndex + 1} из ${state.config.rounds}",
+                30f,
                 Palette.TEXT,
                 bold = true
             ),
@@ -1264,7 +1253,7 @@ class TvRenderer(
             gravity = Gravity.CENTER_VERTICAL
         }
         header.addView(
-            context.makeText("ИТОГИ ИГРЫ", 28f, Palette.TEXT, bold = true),
+            context.makeText("Итоги игры", 30f, Palette.TEXT, bold = true),
             LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
         )
         header.addView(
@@ -1289,18 +1278,13 @@ class TvRenderer(
         // ---- left: winner
         val leftCard = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = context.gradientBackground(
-                intArrayOf(Palette.HERO_START, Palette.HERO_END),
-                radiusDp = 22f,
-                strokeColor = Color.argb(41, 170, 200, 255),
-                strokeDp = 1f
-            )
+            background = context.roundedBackground(Palette.CARD, 12f, Palette.BORDER, 1f)
             setPadding(context.dp(20), context.dp(18), context.dp(20), context.dp(14))
         }
         contentRow.addView(leftCard, LinearLayout.LayoutParams(0, MATCH_PARENT, 0.38f))
 
         leftCard.addView(
-            context.makeText("ПОБЕДИТЕЛЬ", 18f, Palette.ACCENT, bold = true, letterSpacing = 0.08f)
+            context.makeText("Победитель", 18f, Palette.ACCENT, bold = true)
         )
         val winnerName = context.makeText(
             winner?.name ?: "—",
@@ -1377,7 +1361,7 @@ class TvRenderer(
         // ---- right: full standings
         val rightCard = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = context.roundedBackground(Palette.CARD, 22f, Palette.BORDER, 1f)
+            background = context.roundedBackground(Palette.CARD, 12f, Palette.BORDER, 1f)
             setPadding(context.dp(16), context.dp(14), context.dp(16), context.dp(12))
         }
         contentRow.addView(
@@ -1385,7 +1369,7 @@ class TvRenderer(
             LinearLayout.LayoutParams(0, MATCH_PARENT, 0.62f).apply { marginStart = context.dp(16) }
         )
         rightCard.addView(
-            context.makeText("ОБЩИЙ СЧЁТ", 18f, Palette.ACCENT, bold = true, letterSpacing = 0.08f)
+            context.makeText("Общий счёт", 18f, Palette.ACCENT, bold = true)
         )
         val scroll = ScrollView(context).apply {
             isVerticalScrollBarEnabled = false
@@ -1456,12 +1440,11 @@ class TvRenderer(
         val titleCol = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         titleCol.addView(
             context.makeText(
-                (if (state.phase == Phase.FINAL) "РАЗБОР ОТВЕТОВ" else "РАЗБОР ОТВЕТОВ · РАУНД ${state.roundIndex + 1}") +
-                    if (total > 1) " · ИГРОК ${position + 1} ИЗ $total" else "",
-                16f,
+                (if (state.phase == Phase.FINAL) "Разбор ответов" else "Разбор ответов · раунд ${state.roundIndex + 1}") +
+                    if (total > 1) " · игрок ${position + 1} из $total" else "",
+                17f,
                 Palette.ACCENT,
-                bold = true,
-                letterSpacing = 0.08f
+                bold = true
             )
         )
         val nameView = context.makeText(standing.name, 28f, Palette.TEXT, bold = true)
@@ -1586,11 +1569,11 @@ class TvRenderer(
             background = StateListDrawable().apply {
                 addState(
                     intArrayOf(android.R.attr.state_focused),
-                    context.roundedBackground(Palette.FOCUS_CARD_BG, 14f, Palette.ACCENT_LIGHT, 4f)
+                    context.roundedBackground(Palette.CARD_2, 12f, Palette.ACCENT_LIGHT, 3f)
                 )
                 addState(
                     intArrayOf(),
-                    context.roundedBackground(Palette.CARD, 14f, Palette.BORDER, 1f)
+                    context.roundedBackground(Palette.CARD, 12f, Palette.BORDER, 1f)
                 )
             }
         }
@@ -1778,10 +1761,9 @@ class TvRenderer(
             } else {
                 colors[2] = Palette.ACCENT
             }
-            val rowBackground = context.roundedBackground(
-                if (index % 2 == 0) Palette.CARD_2 else Color.parseColor("#14243F"),
-                10f
-            )
+            // No zebra fill: rows sit on hairline-free flat background, only
+            // the focused row gets a highlight.
+            val rowBackground = context.roundedBackground(Color.TRANSPARENT, 8f)
             val sizes = MutableList(values.size) { textSp }
             sizes[if (showRoundColumn) 2 else 3] = marksSp
             block.addView(
@@ -1849,7 +1831,7 @@ class TvRenderer(
         cellFontSizes: List<Float>? = null
     ): LinearLayout {
         val defaultRowBackground: android.graphics.drawable.Drawable =
-            rowBackground ?: context.roundedBackground(Palette.CARD_2, 10f)
+            rowBackground ?: context.roundedBackground(Color.TRANSPARENT, 8f)
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1861,11 +1843,11 @@ class TvRenderer(
                 background = StateListDrawable().apply {
                     addState(
                         intArrayOf(android.R.attr.state_pressed),
-                        context.roundedBackground(Palette.FOCUS_CARD_BG, 10f, Palette.ACCENT_LIGHT, 4f)
+                        context.roundedBackground(Palette.CARD_2, 8f, Palette.ACCENT_LIGHT, 3f)
                     )
                     addState(
                         intArrayOf(android.R.attr.state_focused),
-                        context.roundedBackground(Palette.FOCUS_CARD_BG, 10f, Palette.ACCENT_LIGHT, 4f)
+                        context.roundedBackground(Palette.CARD_2, 8f, Palette.ACCENT_LIGHT, 3f)
                     )
                     addState(intArrayOf(), defaultRowBackground)
                 }

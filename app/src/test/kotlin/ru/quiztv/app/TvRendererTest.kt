@@ -211,7 +211,7 @@ class TvRendererTest {
         assertTrue(texts.any { it == "Начать игру" })
         assertTrue(texts.any { it.contains("Нет сети") })
         // Main lobby explains the scoring: 1000 for a correct answer + 100–500 for speed.
-        assertTrue(texts.any { it.contains("7 ТЕМ") })
+        assertTrue(texts.any { it.contains("7 тем") })
         assertTrue(texts.any { it.contains("1000 за верный ответ") && it.contains("100–500 за скорость") })
         assertFalse("Start must be disabled with no players", button(renderer, "Начать игру").isEnabled)
         assertTrue("Updates button must stay available", button(renderer, "Обновления").isEnabled)
@@ -327,7 +327,7 @@ class TvRendererTest {
         )
         layout(renderer)
         texts = collectTexts(renderer.rootView)
-        assertTrue(texts.any { it == "ИТОГИ РАУНДА 1 ИЗ 3" })
+        assertTrue(texts.any { it == "Итоги раунда 1 из 3" })
         assertTrue(texts.any { it == "Тема: Кино" })
         assertTrue(texts.any { it.contains("Игрок 12") })
         assertTrue(button(renderer, "Следующий раунд").isEnabled)
@@ -345,12 +345,12 @@ class TvRendererTest {
         )
         layout(renderer)
         texts = collectTexts(renderer.rootView)
-        assertTrue(texts.any { it == "ИТОГИ ИГРЫ" })
-        assertTrue(texts.any { it == "ПОБЕДИТЕЛЬ" })
+        assertTrue(texts.any { it == "Итоги игры" })
+        assertTrue(texts.any { it == "Победитель" })
         assertTrue(texts.any { it == "Игрок 1" })
         assertTrue(texts.any { it.contains("12") && it.contains("очк") })
         assertTrue(texts.any { it == "2 место — Игрок 2 · 11\u00A0000" })
-        assertTrue(texts.any { it == "ОБЩИЙ СЧЁТ" })
+        assertTrue(texts.any { it == "Общий счёт" })
         assertTrue(texts.any { it.contains("Игрок 12") })
         assertTrue(button(renderer, "Сыграть ещё").isEnabled)
 
@@ -425,7 +425,7 @@ class TvRendererTest {
         button(renderer, "Разбор ответов").performClick()
         layout(renderer)
         val anyaTexts = collectTexts(renderer.rootView)
-        assertTrue(anyaTexts.any { it == "РАЗБОР ОТВЕТОВ · ИГРОК 1 ИЗ 2" })
+        assertTrue(anyaTexts.any { it == "Разбор ответов · игрок 1 из 2" })
         assertTrue(anyaTexts.any { it == "Аня" })
         assertTrue(anyaTexts.any { it.contains("Верно: 3") && it.contains("Ошибок: 0") })
         assertTrue(anyaTexts.any { it == "Какой город — столица Франции?" })
@@ -439,7 +439,7 @@ class TvRendererTest {
         button(renderer, "След. ›").performClick()
         layout(renderer)
         var borisTexts = collectTexts(renderer.rootView)
-        assertTrue(borisTexts.any { it == "РАЗБОР ОТВЕТОВ · ИГРОК 2 ИЗ 2" })
+        assertTrue(borisTexts.any { it == "Разбор ответов · игрок 2 из 2" })
         assertTrue(borisTexts.any { it == "Боря" })
         assertTrue(borisTexts.any { it == "✗ Ошибка · +0" })
         assertTrue(borisTexts.any { it == "– Нет ответа" })
@@ -450,10 +450,10 @@ class TvRendererTest {
         // "‹ Пред." wraps back to the winner, "Назад к итогам" returns to the table.
         button(renderer, "‹ Пред.").performClick()
         layout(renderer)
-        assertTrue(collectTexts(renderer.rootView).any { it == "РАЗБОР ОТВЕТОВ · ИГРОК 1 ИЗ 2" })
+        assertTrue(collectTexts(renderer.rootView).any { it == "Разбор ответов · игрок 1 из 2" })
         button(renderer, "Назад к итогам").performClick()
         layout(renderer)
-        assertTrue(collectTexts(renderer.rootView).any { it == "ИТОГИ ИГРЫ" })
+        assertTrue(collectTexts(renderer.rootView).any { it == "Итоги игры" })
 
         // OK on a player's row works as well (direct table navigation).
         val borisRow = collectFocusable(renderer.rootView)
@@ -465,7 +465,7 @@ class TvRendererTest {
         assertTrue(borisTexts.any { it == "✗ Ошибка · +0" })
         assertTrue(renderer.closePlayerDetails())
         layout(renderer)
-        assertTrue(collectTexts(renderer.rootView).any { it == "ИТОГИ ИГРЫ" })
+        assertTrue(collectTexts(renderer.rootView).any { it == "Итоги игры" })
         assertFalse(renderer.closePlayerDetails())
     }
 
@@ -654,14 +654,13 @@ class TvRendererTest {
         val focused = intArrayOf(android.R.attr.state_focused)
         val enabledFocused = intArrayOf(android.R.attr.state_enabled, android.R.attr.state_focused)
 
-        // Secondary button: unfocused text is light (like the phone's secondary
-        // button), focused text turns dark on the bright white plate.
+        // Secondary button keeps light text in both states; focus is an outline.
         val secondary = TvButton(context, "Обновления", style = TvButtonStyle.SECONDARY) {}
         assertEquals(Palette.TEXT, secondary.textColors.getColorForState(enabled, 0))
-        assertEquals(Palette.DARK_TEXT, secondary.textColors.getColorForState(enabledFocused, 0))
+        assertEquals(Palette.TEXT, secondary.textColors.getColorForState(enabledFocused, 0))
         assertEquals(Palette.MUTED, secondary.textColors.getColorForState(intArrayOf(), 0))
 
-        // Primary button: dark text on amber when idle, dark text on white when focused.
+        // Primary button keeps dark text on amber in both states.
         val primary = TvButton(context, "Начать игру") {}
         assertEquals(Palette.DARK_TEXT, primary.textColors.getColorForState(enabled, 0))
         assertEquals(Palette.DARK_TEXT, primary.textColors.getColorForState(enabledFocused, 0))

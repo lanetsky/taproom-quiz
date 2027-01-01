@@ -77,10 +77,10 @@
   --border-light: rgba(170, 200, 255, 0.2);
   --track: rgba(170, 200, 255, 0.12);
 
-  --r-sm: 10px;
-  --r-md: 14px;
-  --r-lg: 18px;
-  --r-xl: 22px;
+  --r-sm: 8px;
+  --r-md: 10px;
+  --r-lg: 12px;
+  --r-xl: 14px;
   --r-full: 999px;
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2);
@@ -257,7 +257,7 @@ button {
 }
 
 .btn-secondary {
-  background: var(--bg-card);
+  background: transparent;
   border-color: var(--border-light);
   color: var(--text-primary);
 }
@@ -520,7 +520,7 @@ button {
 .lobby-hero {
   padding: 22px 16px 18px;
   text-align: center;
-  background: linear-gradient(160deg, var(--bg-hero-a) 0%, var(--bg-hero-b) 100%);
+  background: var(--bg-card);
   border-color: var(--border-light);
 }
 
@@ -654,7 +654,7 @@ button {
 
 .lobby-player.is-me {
   border-color: var(--accent-line);
-  background: linear-gradient(180deg, rgba(235, 168, 60, 0.13), rgba(235, 168, 60, 0.05));
+  background: var(--bg-card-2);
 }
 
 .lobby-scoring-note {
@@ -716,7 +716,7 @@ button {
 }
 
 .mode-option-mix {
-  background: linear-gradient(160deg, var(--bg-hero-a) 0%, var(--bg-hero-b) 100%);
+  background: var(--bg-card);
   border-color: var(--border-light);
 }
 
@@ -757,7 +757,7 @@ button {
 .intro-card {
   padding: 22px 18px 20px;
   text-align: center;
-  background: linear-gradient(160deg, var(--bg-hero-a) 0%, var(--bg-hero-b) 100%);
+  background: var(--bg-card);
   border-color: var(--border-light);
 }
 
@@ -815,7 +815,7 @@ button {
 .pause-card {
   padding: 26px 18px 22px;
   text-align: center;
-  background: linear-gradient(160deg, var(--bg-hero-a) 0%, var(--bg-hero-b) 100%);
+  background: var(--bg-card);
   border-color: var(--border-light);
 }
 
@@ -941,7 +941,7 @@ button {
   padding: 11px 13px;
   border: 1px solid var(--border);
   border-radius: var(--r-md);
-  background: var(--bg-card-2);
+  background: var(--bg-card);
   color: var(--text-primary);
   text-align: left;
   touch-action: manipulation;
@@ -973,11 +973,11 @@ button {
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: var(--r-sm);
   color: #0b1830;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 800;
   line-height: 1;
 }
@@ -1194,7 +1194,7 @@ button {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
   padding: 14px 16px;
-  background: linear-gradient(160deg, var(--bg-hero-a) 0%, var(--bg-hero-b) 100%);
+  background: var(--bg-card);
   border-color: var(--border-light);
 }
 
@@ -1221,7 +1221,7 @@ button {
 
 .final-hero {
   padding: 20px 18px 18px;
-  background: linear-gradient(160deg, var(--bg-hero-a) 0%, var(--bg-hero-b) 100%);
+  background: var(--bg-card);
   border-color: var(--border-light);
 }
 
