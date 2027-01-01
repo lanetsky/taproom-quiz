@@ -29,28 +29,42 @@ class QuestionBankTest {
         val bank = loadActualBank()
         QuestionBankCodec.validateBank(bank, GameConfig())
 
-        assertEquals(6, bank.themes.size)
-        assertEquals(setOf("general", "music", "cinema", "history", "science", "geography"), bank.themes.map { it.id }.toSet())
-        assertEquals(listOf("Общие знания", "Музыка", "Кино", "История", "Наука и техника", "География"), bank.themes.map { it.title })
-        val expectedCounts = mapOf(
-            "general" to 60,
-            "music" to 100,
-            "cinema" to 112,
-            "history" to 60,
-            "science" to 60,
-            "geography" to 60
+        assertEquals(7, bank.themes.size)
+        assertEquals(
+            setOf("general", "music", "cinema", "games", "history", "science", "geography"),
+            bank.themes.map { it.id }.toSet()
+        )
+        assertEquals(
+            listOf("Общие знания", "Музыка", "Кино", "Видеоигры", "История", "Наука и техника", "География"),
+            bank.themes.map { it.title }
+        )
+        // The bank is deliberately large: a single theme must last many games
+        // without repeating questions (15 questions per game).
+        val minCounts = mapOf(
+            "general" to 250,
+            "music" to 1000,
+            "cinema" to 1000,
+            "games" to 400,
+            "history" to 250,
+            "science" to 250,
+            "geography" to 400
         )
         bank.themes.forEach { theme ->
-            assertEquals("Theme ${theme.id} has an unexpected question count", expectedCounts.getValue(theme.id), theme.questions.size)
+            assertTrue(
+                "Theme ${theme.id} has only ${theme.questions.size} questions",
+                theme.questions.size >= minCounts.getValue(theme.id)
+            )
             theme.questions.forEach { q ->
                 assertEquals(4, q.options.size)
                 assertTrue(q.correctIndex in 0..3)
                 assertTrue(q.text.isNotBlank())
+                assertEquals("Duplicate options in ${q.id}", 4, q.options.map { it.lowercase() }.toSet().size)
             }
         }
-        assertEquals(452, bank.themes.sumOf { it.questions.size })
-        assertEquals(452, bank.themes.flatMap { it.questions }.map { it.id }.toSet().size)
-        assertEquals(452, bank.themes.flatMap { it.questions }.map { it.text.lowercase() }.toSet().size)
+        val total = bank.themes.sumOf { it.questions.size }
+        assertTrue("Expected a bank of at least 4000 questions, got $total", total >= 4000)
+        assertEquals(total, bank.themes.flatMap { it.questions }.map { it.id }.toSet().size)
+        assertEquals(total, bank.themes.flatMap { it.questions }.map { it.text.lowercase() }.toSet().size)
     }
 
     @Test

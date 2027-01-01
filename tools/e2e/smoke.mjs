@@ -103,7 +103,7 @@ try {
   await p1.page.locator('.btn-start-game').click();
   await p1.page.locator('.host-mode-view').waitFor({ timeout: 3000 });
   const modeCount = await p1.page.locator('.mode-option').count();
-  if (modeCount !== 7) throw new Error('expected 7 mode options, got ' + modeCount);
+  if (modeCount !== 8) throw new Error('expected 8 mode options, got ' + modeCount);
   await p1.page.screenshot({ path: `${OUT}/03a-host-mode.png`, fullPage: true });
   await p1.page.locator('.mode-option-mix').click();
   await p1.page.locator('.intro-view').waitFor({ timeout: 5000 });
@@ -128,6 +128,29 @@ try {
       await p1.page.locator('.btn-host-action').waitFor({ timeout: 3000 });
       await p1.page.screenshot({ path: `${OUT}/09-final-host.png`, fullPage: true });
       await p2.page.screenshot({ path: `${OUT}/09-final-player.png`, fullPage: true });
+
+      // Tapping a player's name opens the answer breakdown: every question with
+      // all options, the player's choice and the correct option.
+      const finalName = p2.page.locator('.table-final .name-link').first();
+      await finalName.waitFor({ timeout: 3000 });
+      await finalName.click();
+      await p2.page.locator('.sheet .review').first().waitFor({ timeout: 3000 });
+      const reviewCount = await p2.page.locator('.sheet .review').count();
+      if (reviewCount !== 4) throw new Error('expected 4 reviewed questions, got ' + reviewCount);
+      const firstReview = p2.page.locator('.sheet .review').first();
+      if ((await firstReview.locator('.review-option').count()) !== 4) {
+        throw new Error('review card must list all 4 options');
+      }
+      if ((await firstReview.locator('.review-option.is-correct').count()) !== 1) {
+        throw new Error('review card must highlight exactly one correct option');
+      }
+      if ((await p2.page.locator('.sheet .review .review-status').count()) !== 4) {
+        throw new Error('every reviewed question needs a status');
+      }
+      await p2.page.screenshot({ path: `${OUT}/09a-final-breakdown.png`, fullPage: false });
+      await p2.page.locator('.sheet-close').click();
+      await p2.page.locator('.sheet').waitFor({ state: 'detached', timeout: 3000 });
+      log('final answer breakdown sheet opens on name tap and closes');
       log('final reached; host can play again');
       await clickHostAction(p1.page);
       await p1.page.locator('.lobby-view').waitFor({ timeout: 5000 });
@@ -154,6 +177,16 @@ try {
       }
       await p1.page.locator('.btn-host-action').waitFor({ timeout: 3000 });
       await p1.page.screenshot({ path: `${OUT}/08-round-result-${roundResultShots}.png`, fullPage: true });
+      if (roundResultShots === 1) {
+        await p1.page.locator('.table-round .name-link').first().click();
+        await p1.page.locator('.sheet .review').first().waitFor({ timeout: 3000 });
+        const roundReviews = await p1.page.locator('.sheet .review').count();
+        if (roundReviews !== 2) throw new Error('expected 2 reviewed questions in the round, got ' + roundReviews);
+        await p1.page.screenshot({ path: `${OUT}/08a-round-breakdown.png`, fullPage: false });
+        await p1.page.locator('.sheet-close').click();
+        await p1.page.locator('.sheet').waitFor({ state: 'detached', timeout: 3000 });
+        log('round result breakdown sheet OK');
+      }
       log('round result', roundResultShots, '- host continues from phone');
       await clickHostAction(p1.page);
       await sleep(300);

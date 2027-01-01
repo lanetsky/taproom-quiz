@@ -6,13 +6,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 QDIR = ROOT / "app" / "src" / "main" / "assets" / "questions"
-EXPECTED_COUNTS = {
-    "general": 60,
-    "music": 100,
-    "cinema": 112,
-    "history": 60,
-    "science": 60,
-    "geography": 60,
+# The bank grows over releases; each theme must stay playable for a long
+# time, so the validator only enforces a sane minimum and reports totals.
+MIN_PER_THEME = {
+    "general": 200,
+    "music": 500,
+    "cinema": 500,
+    "games": 200,
+    "history": 200,
+    "science": 200,
+    "geography": 300,
 }
 
 
@@ -25,8 +28,8 @@ def main() -> int:
     warnings = []
     manifest = json.loads((QDIR / "manifest.json").read_text(encoding="utf-8"))
     files = manifest.get("files", [])
-    if len(files) != 6:
-        errors.append(f"Expected 6 theme files, got {len(files)}")
+    if len(files) != 7:
+        errors.append(f"Expected 7 theme files, got {len(files)}")
 
     all_ids = set()
     all_texts = {}
@@ -44,11 +47,11 @@ def main() -> int:
         questions = data.get("questions", [])
         if not theme_id or not title:
             errors.append(f"{filename}: missing id/title")
-        expected_count = EXPECTED_COUNTS.get(theme_id)
-        if expected_count is None:
+        min_count = MIN_PER_THEME.get(theme_id)
+        if min_count is None:
             errors.append(f"{filename}: unknown theme id {theme_id!r}")
-        elif len(questions) != expected_count:
-            errors.append(f"{filename}: expected {expected_count} questions, got {len(questions)}")
+        elif len(questions) < min_count:
+            errors.append(f"{filename}: expected at least {min_count} questions, got {len(questions)}")
 
         idx_counts = Counter()
         for i, q in enumerate(questions, 1):

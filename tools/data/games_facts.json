@@ -1,0 +1,2576 @@
+[
+ {
+  "qid": "Q161234",
+  "title": "0 A.D.",
+  "year": 2021,
+  "developers": [
+   "Stanislas Dolcini"
+  ],
+  "sitelinks": 34
+ },
+ {
+  "qid": "Q20012932",
+  "title": "Agar.io",
+  "year": 2015,
+  "developers": [
+   "Матеус Валадарес"
+  ],
+  "sitelinks": 47
+ },
+ {
+  "qid": "Q220767",
+  "title": "Age of Empires",
+  "year": 1997,
+  "developers": [],
+  "sitelinks": 49
+ },
+ {
+  "qid": "Q34852",
+  "title": "Age of Empires II: The Age of Kings",
+  "year": 1999,
+  "developers": [
+   "Hidden Path Entertainment"
+  ],
+  "sitelinks": 54
+ },
+ {
+  "qid": "Q615499",
+  "title": "Age of Empires II: The Conquerors",
+  "year": 2000,
+  "developers": [],
+  "sitelinks": 30
+ },
+ {
+  "qid": "Q34869",
+  "title": "Age of Empires III",
+  "year": 2005,
+  "developers": [
+   "MacSoft Games",
+   "Big Huge Games",
+   "Glu Mobile",
+   "Robot Entertainment"
+  ],
+  "sitelinks": 43
+ },
+ {
+  "qid": "Q271062",
+  "title": "Age of Mythology",
+  "year": 2002,
+  "developers": [
+   "SkyBox Labs"
+  ],
+  "sitelinks": 44
+ },
+ {
+  "qid": "Q15613717",
+  "title": "Alien: Isolation",
+  "year": 2021,
+  "developers": [
+   "Creative Assembly"
+  ],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q64566657",
+  "title": "Animal Crossing: New Horizons",
+  "year": 2020,
+  "developers": [
+   "Nintendo Entertainment Planning & Development"
+  ],
+  "sitelinks": 35
+ },
+ {
+  "qid": "Q61478103",
+  "title": "Apex Legends",
+  "year": 2019,
+  "developers": [
+   "Respawn Entertainment",
+   "Iron Galaxy Studios",
+   "Panic Button"
+  ],
+  "sitelinks": 44
+ },
+ {
+  "qid": "Q91282",
+  "title": "Arkanoid",
+  "year": 1986,
+  "developers": [
+   "Taito Corporation"
+  ],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q15983778",
+  "title": "Assassin's Creed: Unity",
+  "year": 2014,
+  "developers": [],
+  "sitelinks": 38
+ },
+ {
+  "qid": "Q200864",
+  "title": "Assassin’s Creed",
+  "year": 2007,
+  "developers": [],
+  "sitelinks": 59
+ },
+ {
+  "qid": "Q211735",
+  "title": "Assassin’s Creed II",
+  "year": 2009,
+  "developers": [],
+  "sitelinks": 45
+ },
+ {
+  "qid": "Q40166",
+  "title": "Assassin’s Creed III",
+  "year": 2012,
+  "developers": [
+   "Ubisoft Annecy",
+   "Ubisoft Romania",
+   "Ubisoft Quebec"
+  ],
+  "sitelinks": 39
+ },
+ {
+  "qid": "Q6052688",
+  "title": "Assassin’s Creed IV: Black Flag",
+  "year": 2013,
+  "developers": [
+   "Ubisoft Kyiv",
+   "Ubisoft Quebec",
+   "Ubisoft Annecy",
+   "Ubisoft Romania"
+  ],
+  "sitelinks": 45
+ },
+ {
+  "qid": "Q54617566",
+  "title": "Assassin’s Creed Odyssey",
+  "year": 2018,
+  "developers": [
+   "Ubisoft Quebec"
+  ],
+  "sitelinks": 36
+ },
+ {
+  "qid": "Q30138024",
+  "title": "Assassin’s Creed Origins",
+  "year": 2017,
+  "developers": [
+   "Ubisoft Romania",
+   "Ubisoft Chengdu",
+   "Ubisoft Kyiv",
+   "Ubisoft Shanghai"
+  ],
+  "sitelinks": 36
+ },
+ {
+  "qid": "Q92464687",
+  "title": "Assassin’s Creed Valhalla",
+  "year": 2020,
+  "developers": [],
+  "sitelinks": 36
+ },
+ {
+  "qid": "Q677351",
+  "title": "Assassin’s Creed: Brotherhood",
+  "year": 2010,
+  "developers": [],
+  "sitelinks": 43
+ },
+ {
+  "qid": "Q739654",
+  "title": "Assassin’s Creed: Revelations",
+  "year": 2011,
+  "developers": [],
+  "sitelinks": 41
+ },
+ {
+  "qid": "Q748890",
+  "title": "Asteroids",
+  "year": 1979,
+  "developers": [
+   "Atari, Inc"
+  ],
+  "sitelinks": 34
+ },
+ {
+  "qid": "Q663583",
+  "title": "Baldur’s Gate",
+  "year": 1998,
+  "developers": [
+   "Bioware"
+  ],
+  "sitelinks": 35
+ },
+ {
+  "qid": "Q64441774",
+  "title": "Baldur’s Gate 3",
+  "year": 2023,
+  "developers": [],
+  "sitelinks": 38
+ },
+ {
+  "qid": "Q804859",
+  "title": "Baldur’s Gate II: Shadows of Amn",
+  "year": 2000,
+  "developers": [
+   "Bioware"
+  ],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q746228",
+  "title": "Batman: Arkham Asylum",
+  "year": 2010,
+  "developers": [
+   "Rocksteady Studios"
+  ],
+  "sitelinks": 38
+ },
+ {
+  "qid": "Q24031560",
+  "title": "Battlefield 1",
+  "year": 2016,
+  "developers": [
+   "EA Digital Illusions CE"
+  ],
+  "sitelinks": 39
+ },
+ {
+  "qid": "Q791454",
+  "title": "Battlefield 3",
+  "year": 2011,
+  "developers": [
+   "EA Digital Illusions CE"
+  ],
+  "sitelinks": 43
+ },
+ {
+  "qid": "Q2618557",
+  "title": "Battlefield 4",
+  "year": 2013,
+  "developers": [
+   "EA Digital Illusions CE"
+  ],
+  "sitelinks": 40
+ },
+ {
+  "qid": "Q166226",
+  "title": "Beyond: Two Souls",
+  "year": 2020,
+  "developers": [
+   "Quantic Dream"
+  ],
+  "sitelinks": 33
+ },
+ {
+  "qid": "Q57270",
+  "title": "BioShock",
+  "year": 2007,
+  "developers": [
+   "Irrational Games"
+  ],
+  "sitelinks": 54
+ },
+ {
+  "qid": "Q88759",
+  "title": "Bubble Bobble",
+  "year": 1986,
+  "developers": [
+   "Taito Corporation"
+  ],
+  "sitelinks": 30
+ },
+ {
+  "qid": "Q822849",
+  "title": "Bully",
+  "year": 2006,
+  "developers": [],
+  "sitelinks": 42
+ },
+ {
+  "qid": "Q210298",
+  "title": "Call of Duty 2",
+  "year": 2005,
+  "developers": [
+   "Infinity Ward",
+   "Aspyr Media"
+  ],
+  "sitelinks": 45
+ },
+ {
+  "qid": "Q308961",
+  "title": "Call of Duty 3",
+  "year": 2006,
+  "developers": [
+   "Treyarch",
+   "Exakt Entertainment"
+  ],
+  "sitelinks": 44
+ },
+ {
+  "qid": "Q76255",
+  "title": "Call of Duty 4: Modern Warfare",
+  "year": 2007,
+  "developers": [
+   "Treyarch",
+   "Aspyr Media",
+   "Infinity Ward"
+  ],
+  "sitelinks": 60
+ },
+ {
+  "qid": "Q16743064",
+  "title": "Call of Duty: Advanced Warfare",
+  "year": 2014,
+  "developers": [
+   "Sledgehammer Games",
+   "High Moon Studios"
+  ],
+  "sitelinks": 43
+ },
+ {
+  "qid": "Q380918",
+  "title": "Call of Duty: Black Ops II",
+  "year": 2012,
+  "developers": [
+   "Treyarch"
+  ],
+  "sitelinks": 44
+ },
+ {
+  "qid": "Q486351",
+  "title": "Call of Duty: Modern Warfare 2",
+  "year": 2009,
+  "developers": [
+   "Aspyr Media",
+   "Infinity Ward"
+  ],
+  "sitelinks": 53
+ },
+ {
+  "qid": "Q486233",
+  "title": "Call of Duty: Modern Warfare 3",
+  "year": 2011,
+  "developers": [
+   "Treyarch",
+   "Sledgehammer Games",
+   "Raven Software",
+   "Infinity Ward"
+  ],
+  "sitelinks": 49
+ },
+ {
+  "qid": "Q29577137",
+  "title": "Call of Duty: WWII",
+  "year": 2017,
+  "developers": [
+   "Raven Software",
+   "Sledgehammer Games"
+  ],
+  "sitelinks": 37
+ },
+ {
+  "qid": "Q87416343",
+  "title": "Call of Duty: Warzone",
+  "year": 2020,
+  "developers": [
+   "Infinity Ward",
+   "Raven Software",
+   "Treyarch"
+  ],
+  "sitelinks": 30
+ },
+ {
+  "qid": "Q207797",
+  "title": "Call of Duty: World at War",
+  "year": 2008,
+  "developers": [
+   "Treyarch",
+   "Exakt Entertainment",
+   "Arkane Studios"
+  ],
+  "sitelinks": 52
+ },
+ {
+  "qid": "Q8768018",
+  "title": "Candy Crush Saga",
+  "year": 2012,
+  "developers": [
+   "King"
+  ],
+  "sitelinks": 47
+ },
+ {
+  "qid": "Q28451532",
+  "title": "Celeste",
+  "year": 2018,
+  "developers": [
+   "Matt Makes Games"
+  ],
+  "sitelinks": 35
+ },
+ {
+  "qid": "Q761815",
+  "title": "Chrono Trigger",
+  "year": 1995,
+  "developers": [
+   "Square"
+  ],
+  "sitelinks": 38
+ },
+ {
+  "qid": "Q368286",
+  "title": "Civilization",
+  "year": 1991,
+  "developers": [
+   "MicroProse"
+  ],
+  "sitelinks": 43
+ },
+ {
+  "qid": "Q845290",
+  "title": "Civilization II",
+  "year": 1996,
+  "developers": [
+   "MicroProse"
+  ],
+  "sitelinks": 34
+ },
+ {
+  "qid": "Q110607",
+  "title": "Clannad",
+  "year": 2004,
+  "developers": [
+   "Visual Art’s",
+   "Key"
+  ],
+  "sitelinks": 35
+ },
+ {
+  "qid": "Q868523",
+  "title": "Command & Conquer",
+  "year": 1995,
+  "developers": [
+   "Westwood Studios"
+  ],
+  "sitelinks": 32
+ },
+ {
+  "qid": "Q388225",
+  "title": "Command & Conquer: Red Alert",
+  "year": 1996,
+  "developers": [
+   "Westwood Studios"
+  ],
+  "sitelinks": 33
+ },
+ {
+  "qid": "Q684904",
+  "title": "Command & Conquer: Red Alert 2",
+  "year": 2000,
+  "developers": [
+   "Westwood Studios"
+  ],
+  "sitelinks": 35
+ },
+ {
+  "qid": "Q849328",
+  "title": "Contra",
+  "year": 1987,
+  "developers": [
+   "Konami"
+  ],
+  "sitelinks": 34
+ },
+ {
+  "qid": "Q719176",
+  "title": "Crash Bandicoot",
+  "year": 1996,
+  "developers": [
+   "Naughty Dog"
+  ],
+  "sitelinks": 36
+ },
+ {
+  "qid": "Q569822",
+  "title": "Crash Bandicoot 2: Cortex Strikes Back",
+  "year": 1997,
+  "developers": [
+   "Naughty Dog"
+  ],
+  "sitelinks": 30
+ },
+ {
+  "qid": "Q840308",
+  "title": "Crash Bandicoot: Warped",
+  "year": 1998,
+  "developers": [
+   "Naughty Dog"
+  ],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q834872",
+  "title": "Crash Team Racing",
+  "year": 1999,
+  "developers": [
+   "Naughty Dog"
+  ],
+  "sitelinks": 32
+ },
+ {
+  "qid": "Q677869",
+  "title": "Crusader Kings 2",
+  "year": 2012,
+  "developers": [],
+  "sitelinks": 37
+ },
+ {
+  "qid": "Q71701894",
+  "title": "Crusader Kings III",
+  "year": 2020,
+  "developers": [
+   "Lab42"
+  ],
+  "sitelinks": 30
+ },
+ {
+  "qid": "Q237484",
+  "title": "Crysis",
+  "year": 2007,
+  "developers": [],
+  "sitelinks": 42
+ },
+ {
+  "qid": "Q18149495",
+  "title": "Cuphead",
+  "year": 2017,
+  "developers": [
+   "Studio MDHR"
+  ],
+  "sitelinks": 41
+ },
+ {
+  "qid": "Q3182559",
+  "title": "Cyberpunk 2077",
+  "year": 2020,
+  "developers": [
+   "CD Projekt RED"
+  ],
+  "sitelinks": 58
+ },
+ {
+  "qid": "Q24514682",
+  "title": "Dead by Daylight",
+  "year": 2016,
+  "developers": [],
+  "sitelinks": 37
+ },
+ {
+  "qid": "Q24666782",
+  "title": "Death Stranding",
+  "year": 2019,
+  "developers": [
+   "Guerrilla Games"
+  ],
+  "sitelinks": 36
+ },
+ {
+  "qid": "Q58045522",
+  "title": "Deltarune",
+  "year": 2018,
+  "developers": [
+   "8-4",
+   "Тоби Фокс"
+  ],
+  "sitelinks": 37
+ },
+ {
+  "qid": "Q21246348",
+  "title": "Detroit: Become Human",
+  "year": 2018,
+  "developers": [
+   "Quantic Dream"
+  ],
+  "sitelinks": 42
+ },
+ {
+  "qid": "Q644793",
+  "title": "Deus Ex",
+  "year": 2000,
+  "developers": [
+   "Ion Storm"
+  ],
+  "sitelinks": 35
+ },
+ {
+  "qid": "Q840889",
+  "title": "Devil May Cry",
+  "year": 2001,
+  "developers": [
+   "Capcom"
+  ],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q220960",
+  "title": "Diablo",
+  "year": 1996,
+  "developers": [
+   "Blizzard North"
+  ],
+  "sitelinks": 43
+ },
+ {
+  "qid": "Q42266827",
+  "title": "Doki Doki Literature Club!",
+  "year": 2017,
+  "developers": [
+   "Team Salvato"
+  ],
+  "sitelinks": 36
+ },
+ {
+  "qid": "Q12384",
+  "title": "Donkey Kong",
+  "year": 1981,
+  "developers": [
+   "Nintendo Research & Development 1",
+   "Ikegami",
+   "Nintendo"
+  ],
+  "sitelinks": 51
+ },
+ {
+  "qid": "Q774773",
+  "title": "Donkey Kong 64",
+  "year": 1999,
+  "developers": [
+   "Rare"
+  ],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q518987",
+  "title": "Donkey Kong Country",
+  "year": 1994,
+  "developers": [
+   "Rare"
+  ],
+  "sitelinks": 30
+ },
+ {
+  "qid": "Q2264301",
+  "title": "Donkey Kong Jr.",
+  "year": 1982,
+  "developers": [
+   "Nintendo"
+  ],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q203310",
+  "title": "Doom 3",
+  "year": 2004,
+  "developers": [],
+  "sitelinks": 39
+ },
+ {
+  "qid": "Q55662649",
+  "title": "Doom Eternal",
+  "year": 2020,
+  "developers": [],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q755186",
+  "title": "Doom II: Hell on Earth",
+  "year": 1994,
+  "developers": [],
+  "sitelinks": 36
+ },
+ {
+  "qid": "Q771541",
+  "title": "Dota 2",
+  "year": 2013,
+  "developers": [
+   "Valve Corporation"
+  ],
+  "sitelinks": 60
+ },
+ {
+  "qid": "Q977919",
+  "title": "E.T. the Extra-Terrestrial",
+  "year": 1982,
+  "developers": [
+   "Atari, Inc"
+  ],
+  "sitelinks": 30
+ },
+ {
+  "qid": "Q113835296",
+  "title": "EA SPORTS FC 24",
+  "year": 2023,
+  "developers": [
+   "EA Vancouver"
+  ],
+  "sitelinks": 30
+ },
+ {
+  "qid": "Q336177",
+  "title": "EVE Online",
+  "year": 2003,
+  "developers": [
+   "Fenris Creations",
+   "Simon & Schuster"
+  ],
+  "sitelinks": 36
+ },
+ {
+  "qid": "Q20420",
+  "title": "Empire Earth",
+  "year": 2001,
+  "developers": [
+   "Stainless Steel Studios"
+  ],
+  "sitelinks": 35
+ },
+ {
+  "qid": "Q2625075",
+  "title": "Europa Universalis IV",
+  "year": 2013,
+  "developers": [],
+  "sitelinks": 40
+ },
+ {
+  "qid": "Q30138107",
+  "title": "FIFA 18",
+  "year": 2017,
+  "developers": [
+   "EA Vancouver",
+   "EA Romania"
+  ],
+  "sitelinks": 38
+ },
+ {
+  "qid": "Q16972008",
+  "title": "Factorio",
+  "year": 2016,
+  "developers": [
+   "Wube software"
+  ],
+  "sitelinks": 36
+ },
+ {
+  "qid": "Q85760410",
+  "title": "Fall Guys",
+  "year": 2020,
+  "developers": [
+   "Mediatonic"
+  ],
+  "sitelinks": 36
+ },
+ {
+  "qid": "Q54497595",
+  "title": "Fallout 76",
+  "year": 2026,
+  "developers": [
+   "Bethesda Game Studios"
+  ],
+  "sitelinks": 32
+ },
+ {
+  "qid": "Q337865",
+  "title": "Far Cry",
+  "year": 2004,
+  "developers": [],
+  "sitelinks": 46
+ },
+ {
+  "qid": "Q796529",
+  "title": "Far Cry 3",
+  "year": 2012,
+  "developers": [
+   "Ubisoft Red Storm",
+   "Ubisoft Shanghai"
+  ],
+  "sitelinks": 52
+ },
+ {
+  "qid": "Q15992359",
+  "title": "Far Cry 4",
+  "year": 2014,
+  "developers": [
+   "Ubisoft Toronto",
+   "Ubisoft Red Storm",
+   "Ubisoft Kyiv",
+   "Ubisoft Shanghai"
+  ],
+  "sitelinks": 45
+ },
+ {
+  "qid": "Q30015130",
+  "title": "Far Cry 5",
+  "year": 2018,
+  "developers": [
+   "Ubisoft Toronto",
+   "Ubisoft Reflections",
+   "Ubisoft Shanghai",
+   "Ubisoft Kyiv"
+  ],
+  "sitelinks": 45
+ },
+ {
+  "qid": "Q97120062",
+  "title": "Far Cry 6",
+  "year": 2021,
+  "developers": [
+   "Ubisoft Toronto"
+  ],
+  "sitelinks": 38
+ },
+ {
+  "qid": "Q857823",
+  "title": "Fate/stay night",
+  "year": 2004,
+  "developers": [
+   "Type-Moon"
+  ],
+  "sitelinks": 35
+ },
+ {
+  "qid": "Q1415970",
+  "title": "Final Fantasy",
+  "year": 1987,
+  "developers": [
+   "Square"
+  ],
+  "sitelinks": 41
+ },
+ {
+  "qid": "Q921957",
+  "title": "Final Fantasy II",
+  "year": 1988,
+  "developers": [
+   "Square"
+  ],
+  "sitelinks": 36
+ },
+ {
+  "qid": "Q687559",
+  "title": "Final Fantasy III",
+  "year": 1990,
+  "developers": [
+   "Square"
+  ],
+  "sitelinks": 33
+ },
+ {
+  "qid": "Q911226",
+  "title": "Final Fantasy IV",
+  "year": 1991,
+  "developers": [
+   "Square"
+  ],
+  "sitelinks": 37
+ },
+ {
+  "qid": "Q900305",
+  "title": "Final Fantasy V",
+  "year": 1992,
+  "developers": [
+   "Square"
+  ],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q535940",
+  "title": "Final Fantasy VI",
+  "year": 1994,
+  "developers": [
+   "Square"
+  ],
+  "sitelinks": 37
+ },
+ {
+  "qid": "Q214232",
+  "title": "Final Fantasy VII",
+  "year": 1997,
+  "developers": [
+   "Square"
+  ],
+  "sitelinks": 49
+ },
+ {
+  "qid": "Q245006",
+  "title": "Final Fantasy VIII",
+  "year": 1999,
+  "developers": [
+   "Square"
+  ],
+  "sitelinks": 43
+ },
+ {
+  "qid": "Q223381",
+  "title": "Final Fantasy X",
+  "year": 2001,
+  "developers": [
+   "Square"
+  ],
+  "sitelinks": 44
+ },
+ {
+  "qid": "Q633011",
+  "title": "Final Fantasy X-2",
+  "year": 2003,
+  "developers": [
+   "Square"
+  ],
+  "sitelinks": 32
+ },
+ {
+  "qid": "Q678394",
+  "title": "Final Fantasy XI",
+  "year": 2002,
+  "developers": [
+   "Square"
+  ],
+  "sitelinks": 32
+ },
+ {
+  "qid": "Q390595",
+  "title": "Final Fantasy XIII",
+  "year": 2010,
+  "developers": [
+   "Square Enix"
+  ],
+  "sitelinks": 37
+ },
+ {
+  "qid": "Q17618314",
+  "title": "Five Nights at Freddy’s",
+  "year": 2014,
+  "developers": [
+   "Скотт Коутон"
+  ],
+  "sitelinks": 41
+ },
+ {
+  "qid": "Q349375",
+  "title": "Fortnite",
+  "year": 2017,
+  "developers": [],
+  "sitelinks": 74
+ },
+ {
+  "qid": "Q524267",
+  "title": "Frogger",
+  "year": 1981,
+  "developers": [
+   "Konami"
+  ],
+  "sitelinks": 32
+ },
+ {
+  "qid": "Q1043534",
+  "title": "Galaga",
+  "year": 1981,
+  "developers": [
+   "Namco"
+  ],
+  "sitelinks": 33
+ },
+ {
+  "qid": "Q837923",
+  "title": "Garry's Mod",
+  "year": 2010,
+  "developers": [],
+  "sitelinks": 38
+ },
+ {
+  "qid": "Q16190030",
+  "title": "Geometry Dash",
+  "year": 2013,
+  "developers": [
+   "RobTop Games"
+  ],
+  "sitelinks": 39
+ },
+ {
+  "qid": "Q42564798",
+  "title": "Ghost of Tsushima",
+  "year": 2020,
+  "developers": [],
+  "sitelinks": 42
+ },
+ {
+  "qid": "Q817369",
+  "title": "God of War",
+  "year": 2005,
+  "developers": [
+   "Santa Monica Studio"
+  ],
+  "sitelinks": 45
+ },
+ {
+  "qid": "Q1129452",
+  "title": "God of War III",
+  "year": 2010,
+  "developers": [
+   "Santa Monica Studio"
+  ],
+  "sitelinks": 37
+ },
+ {
+  "qid": "Q845695",
+  "title": "Gran Turismo 4",
+  "year": 2004,
+  "developers": [],
+  "sitelinks": 36
+ },
+ {
+  "qid": "Q94501",
+  "title": "Grand Theft Auto",
+  "year": 1998,
+  "developers": [
+   "Visual Sciences"
+  ],
+  "sitelinks": 55
+ },
+ {
+  "qid": "Q94460",
+  "title": "Grand Theft Auto 2",
+  "year": 1999,
+  "developers": [],
+  "sitelinks": 52
+ },
+ {
+  "qid": "Q648099",
+  "title": "Grand Theft Auto Advance",
+  "year": 2004,
+  "developers": [],
+  "sitelinks": 41
+ },
+ {
+  "qid": "Q149106",
+  "title": "Grand Theft Auto III",
+  "year": 2001,
+  "developers": [],
+  "sitelinks": 75
+ },
+ {
+  "qid": "Q94797",
+  "title": "Grand Theft Auto IV",
+  "year": 2008,
+  "developers": [],
+  "sitelinks": 80
+ },
+ {
+  "qid": "Q17452",
+  "title": "Grand Theft Auto V",
+  "year": 2013,
+  "developers": [
+   "Rockstar London"
+  ],
+  "sitelinks": 97
+ },
+ {
+  "qid": "Q83265",
+  "title": "Grand Theft Auto: San Andreas",
+  "year": 2004,
+  "developers": [],
+  "sitelinks": 88
+ },
+ {
+  "qid": "Q108757235",
+  "title": "Grand Theft Auto: The Trilogy – The Definitive Edition",
+  "year": 2021,
+  "developers": [],
+  "sitelinks": 32
+ },
+ {
+  "qid": "Q94671",
+  "title": "Grand Theft Auto: Vice City",
+  "year": 2002,
+  "developers": [],
+  "sitelinks": 79
+ },
+ {
+  "qid": "Q94640",
+  "title": "Grand Theft Auto: Vice City Stories",
+  "year": 2006,
+  "developers": [],
+  "sitelinks": 46
+ },
+ {
+  "qid": "Q592507",
+  "title": "Grim Fandango",
+  "year": 1998,
+  "developers": [
+   "LucasArts Entertainment"
+  ],
+  "sitelinks": 33
+ },
+ {
+  "qid": "Q743920",
+  "title": "Habbo Hotel",
+  "year": 2000,
+  "developers": [
+   "Sulake Corporation"
+  ],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q279744",
+  "title": "Half-Life",
+  "year": 1998,
+  "developers": [
+   "Valve Corporation"
+  ],
+  "sitelinks": 72
+ },
+ {
+  "qid": "Q193581",
+  "title": "Half-Life 2",
+  "year": 2004,
+  "developers": [
+   "Valve Corporation"
+  ],
+  "sitelinks": 62
+ },
+ {
+  "qid": "Q18951",
+  "title": "Half-Life 2: Episode One",
+  "year": 2010,
+  "developers": [
+   "Valve Corporation"
+  ],
+  "sitelinks": 37
+ },
+ {
+  "qid": "Q75653574",
+  "title": "Half-Life: Alyx",
+  "year": 2020,
+  "developers": [
+   "Valve Corporation",
+   "Campo Santo"
+  ],
+  "sitelinks": 34
+ },
+ {
+  "qid": "Q831796",
+  "title": "Half-Life: Blue Shift",
+  "year": 2001,
+  "developers": [
+   "Gearbox Software"
+  ],
+  "sitelinks": 35
+ },
+ {
+  "qid": "Q693937",
+  "title": "Half-Life: Opposing Force",
+  "year": 1999,
+  "developers": [
+   "Gearbox Software"
+  ],
+  "sitelinks": 34
+ },
+ {
+  "qid": "Q726167",
+  "title": "Harry Potter and the Chamber of Secrets",
+  "year": 2002,
+  "developers": [
+   "KnowWonder Digital Mediaworks",
+   "EA Bright Light",
+   "Eurocom"
+  ],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q719960",
+  "title": "Harry Potter and the Philosopher's Stone",
+  "year": 2001,
+  "developers": [
+   "KnowWonder Digital Mediaworks"
+  ],
+  "sitelinks": 37
+ },
+ {
+  "qid": "Q15984270",
+  "title": "Hay Day",
+  "year": 2012,
+  "developers": [
+   "Supercell"
+  ],
+  "sitelinks": 38
+ },
+ {
+  "qid": "Q8262784",
+  "title": "Hearthstone: Heroes of Warcraft",
+  "year": 2014,
+  "developers": [
+   "Blizzard Entertainment"
+  ],
+  "sitelinks": 41
+ },
+ {
+  "qid": "Q739918",
+  "title": "Hearts of Iron",
+  "year": 2002,
+  "developers": [],
+  "sitelinks": 34
+ },
+ {
+  "qid": "Q220965",
+  "title": "Heroes of Might and Magic III",
+  "year": 1999,
+  "developers": [
+   "New World Computing"
+  ],
+  "sitelinks": 34
+ },
+ {
+  "qid": "Q1037042",
+  "title": "Hitman 2: Silent Assassin",
+  "year": 2002,
+  "developers": [],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q15408545",
+  "title": "Kingdom Come: Deliverance",
+  "year": 2024,
+  "developers": [
+   "Warhorse Studios"
+  ],
+  "sitelinks": 32
+ },
+ {
+  "qid": "Q225912",
+  "title": "Kingdom Hearts",
+  "year": 2002,
+  "developers": [
+   "Square"
+  ],
+  "sitelinks": 36
+ },
+ {
+  "qid": "Q223341",
+  "title": "League of Legends",
+  "year": 2009,
+  "developers": [
+   "Riot Games"
+  ],
+  "sitelinks": 69
+ },
+ {
+  "qid": "Q472909",
+  "title": "Left 4 Dead 2",
+  "year": 2009,
+  "developers": [
+   "Valve Corporation"
+  ],
+  "sitelinks": 42
+ },
+ {
+  "qid": "Q18536861",
+  "title": "Life Is Strange",
+  "year": 2015,
+  "developers": [
+   "Don’t Nod"
+  ],
+  "sitelinks": 40
+ },
+ {
+  "qid": "Q1339030",
+  "title": "Limbo",
+  "year": 2010,
+  "developers": [
+   "Playdead"
+  ],
+  "sitelinks": 39
+ },
+ {
+  "qid": "Q477199",
+  "title": "Lineage II",
+  "year": 2003,
+  "developers": [
+   "NCSoft"
+  ],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q984029",
+  "title": "Luigi's Mansion",
+  "year": 2001,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development",
+   "Grezzo"
+  ],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q59154",
+  "title": "Mafia II",
+  "year": 2010,
+  "developers": [],
+  "sitelinks": 46
+ },
+ {
+  "qid": "Q20737889",
+  "title": "Mafia III",
+  "year": 2016,
+  "developers": [],
+  "sitelinks": 35
+ },
+ {
+  "qid": "Q213217",
+  "title": "Mafia: The City of Lost Heaven",
+  "year": 2002,
+  "developers": [],
+  "sitelinks": 55
+ },
+ {
+  "qid": "Q853344",
+  "title": "Manhunt",
+  "year": 2003,
+  "developers": [],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q569624",
+  "title": "MapleStory",
+  "year": 2003,
+  "developers": [
+   "Wizet"
+  ],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q610968",
+  "title": "Mario Bros.",
+  "year": 1984,
+  "developers": [
+   "Nintendo"
+  ],
+  "sitelinks": 36
+ },
+ {
+  "qid": "Q1046604",
+  "title": "Mario Kart 64",
+  "year": 1996,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development"
+  ],
+  "sitelinks": 39
+ },
+ {
+  "qid": "Q13427106",
+  "title": "Mario Kart 8",
+  "year": 2014,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development"
+  ],
+  "sitelinks": 42
+ },
+ {
+  "qid": "Q838707",
+  "title": "Mario Kart Wii",
+  "year": 2008,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development"
+  ],
+  "sitelinks": 43
+ },
+ {
+  "qid": "Q5721431",
+  "title": "Mario Kart: Double Dash‼",
+  "year": 2003,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development"
+  ],
+  "sitelinks": 33
+ },
+ {
+  "qid": "Q725057",
+  "title": "Mass Effect 2",
+  "year": 2010,
+  "developers": [
+   "Bioware"
+  ],
+  "sitelinks": 40
+ },
+ {
+  "qid": "Q1175156",
+  "title": "Max Payne",
+  "year": 2001,
+  "developers": [],
+  "sitelinks": 50
+ },
+ {
+  "qid": "Q946795",
+  "title": "Max Payne 2: The Fall of Max Payne",
+  "year": 2003,
+  "developers": [],
+  "sitelinks": 35
+ },
+ {
+  "qid": "Q736040",
+  "title": "Max Payne 3",
+  "year": 2012,
+  "developers": [
+   "Rockstar Studios"
+  ],
+  "sitelinks": 37
+ },
+ {
+  "qid": "Q692360",
+  "title": "Medal of Honor: Allied Assault",
+  "year": 2002,
+  "developers": [
+   "2015, Inc."
+  ],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q6582527",
+  "title": "Metal Gear Solid",
+  "year": 1998,
+  "developers": [
+   "Konami"
+  ],
+  "sitelinks": 49
+ },
+ {
+  "qid": "Q907226",
+  "title": "Metal Gear Solid 2: Sons of Liberty",
+  "year": 2001,
+  "developers": [
+   "Konami"
+  ],
+  "sitelinks": 33
+ },
+ {
+  "qid": "Q247935",
+  "title": "Metal Gear Solid 3: Snake Eater",
+  "year": 2004,
+  "developers": [
+   "Konami"
+  ],
+  "sitelinks": 36
+ },
+ {
+  "qid": "Q56884780",
+  "title": "Minecraft Dungeons",
+  "year": 2020,
+  "developers": [
+   "Mojang Studios"
+  ],
+  "sitelinks": 35
+ },
+ {
+  "qid": "Q150294",
+  "title": "Mortal Kombat",
+  "year": 1992,
+  "developers": [
+   "Midway Games"
+  ],
+  "sitelinks": 32
+ },
+ {
+  "qid": "Q59511757",
+  "title": "Mortal Kombat 11",
+  "year": 2019,
+  "developers": [
+   "NetherRealm Studios"
+  ],
+  "sitelinks": 36
+ },
+ {
+  "qid": "Q6497116",
+  "title": "Myst",
+  "year": 1993,
+  "developers": [
+   "Cyan Worlds"
+  ],
+  "sitelinks": 42
+ },
+ {
+  "qid": "Q1139035",
+  "title": "Need for Speed II",
+  "year": 1997,
+  "developers": [
+   "EA Vancouver"
+  ],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q219795",
+  "title": "Need for Speed: Carbon",
+  "year": 2006,
+  "developers": [
+   "EA Vancouver"
+  ],
+  "sitelinks": 44
+ },
+ {
+  "qid": "Q866397",
+  "title": "Need for Speed: Hot Pursuit 2",
+  "year": 2002,
+  "developers": [],
+  "sitelinks": 32
+ },
+ {
+  "qid": "Q220365",
+  "title": "Need for Speed: Most Wanted",
+  "year": 2005,
+  "developers": [],
+  "sitelinks": 47
+ },
+ {
+  "qid": "Q1341049",
+  "title": "Need for Speed: Porsche",
+  "year": 2000,
+  "developers": [],
+  "sitelinks": 32
+ },
+ {
+  "qid": "Q247210",
+  "title": "Need for Speed: Underground",
+  "year": 2003,
+  "developers": [],
+  "sitelinks": 41
+ },
+ {
+  "qid": "Q726190",
+  "title": "Need for Speed: Underground 2",
+  "year": 2004,
+  "developers": [
+   "EA Vancouver"
+  ],
+  "sitelinks": 39
+ },
+ {
+  "qid": "Q21078985",
+  "title": "NieR: Automata",
+  "year": 2022,
+  "developers": [
+   "Platinum Games"
+  ],
+  "sitelinks": 33
+ },
+ {
+  "qid": "Q15297043",
+  "title": "No Man's Sky",
+  "year": 2016,
+  "developers": [
+   "Hello Games"
+  ],
+  "sitelinks": 37
+ },
+ {
+  "qid": "Q219743",
+  "title": "OGame",
+  "year": 2002,
+  "developers": [
+   "Gameforge"
+  ],
+  "sitelinks": 34
+ },
+ {
+  "qid": "Q14838050",
+  "title": "Outlast",
+  "year": 2013,
+  "developers": [
+   "Red Barrels"
+  ],
+  "sitelinks": 41
+ },
+ {
+  "qid": "Q173626",
+  "title": "Pac-Man",
+  "year": 1980,
+  "developers": [
+   "Namco"
+  ],
+  "sitelinks": 73
+ },
+ {
+  "qid": "Q149998",
+  "title": "Paper Mario",
+  "year": 2000,
+  "developers": [
+   "Intelligent Systems"
+  ],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q14565978",
+  "title": "Papers, Please",
+  "year": 2013,
+  "developers": [
+   "Лукас Поуп"
+  ],
+  "sitelinks": 38
+ },
+ {
+  "qid": "Q1322480",
+  "title": "Phoenix Wright: Ace Attorney",
+  "year": 2001,
+  "developers": [
+   "Capcom"
+  ],
+  "sitelinks": 30
+ },
+ {
+  "qid": "Q847638",
+  "title": "Planescape: Torment",
+  "year": 1999,
+  "developers": [
+   "Black Isle Studios"
+  ],
+  "sitelinks": 30
+ },
+ {
+  "qid": "Q2351827",
+  "title": "Pokémon Crystal",
+  "year": 2000,
+  "developers": [
+   "Game Freak"
+  ],
+  "sitelinks": 32
+ },
+ {
+  "qid": "Q2045645",
+  "title": "Pokémon Emerald",
+  "year": 2004,
+  "developers": [
+   "Game Freak"
+  ],
+  "sitelinks": 34
+ },
+ {
+  "qid": "Q20966579",
+  "title": "Pokémon GO",
+  "year": 2016,
+  "developers": [
+   "Niantic Games Team",
+   "Scopely"
+  ],
+  "sitelinks": 75
+ },
+ {
+  "qid": "Q105688771",
+  "title": "Pokémon Legends: Arceus",
+  "year": 2022,
+  "developers": [
+   "Game Freak"
+  ],
+  "sitelinks": 32
+ },
+ {
+  "qid": "Q1988120",
+  "title": "Pokémon Yellow",
+  "year": 1998,
+  "developers": [
+   "Game Freak"
+  ],
+  "sitelinks": 37
+ },
+ {
+  "qid": "Q216293",
+  "title": "Pong",
+  "year": 1972,
+  "developers": [
+   "Atari, Inc"
+  ],
+  "sitelinks": 60
+ },
+ {
+  "qid": "Q274897",
+  "title": "Portal",
+  "year": 2007,
+  "developers": [
+   "Valve Corporation"
+  ],
+  "sitelinks": 60
+ },
+ {
+  "qid": "Q1974968",
+  "title": "Postal 2",
+  "year": 2003,
+  "developers": [
+   "Running with Scissors"
+  ],
+  "sitelinks": 34
+ },
+ {
+  "qid": "Q743155",
+  "title": "Prince of Persia: Warrior Within",
+  "year": 2004,
+  "developers": [],
+  "sitelinks": 33
+ },
+ {
+  "qid": "Q217423",
+  "title": "Quake",
+  "year": 1996,
+  "developers": [
+   "Nightdive Studios"
+  ],
+  "sitelinks": 44
+ },
+ {
+  "qid": "Q737103",
+  "title": "Quake II",
+  "year": 1997,
+  "developers": [],
+  "sitelinks": 32
+ },
+ {
+  "qid": "Q726545",
+  "title": "Quake III Arena",
+  "year": 1999,
+  "developers": [],
+  "sitelinks": 32
+ },
+ {
+  "qid": "Q475628",
+  "title": "Ragnarök Online",
+  "year": 2002,
+  "developers": [
+   "Gravity Corporation"
+  ],
+  "sitelinks": 34
+ },
+ {
+  "qid": "Q548203",
+  "title": "Red Dead Redemption",
+  "year": 2010,
+  "developers": [],
+  "sitelinks": 50
+ },
+ {
+  "qid": "Q27438121",
+  "title": "Red Dead Redemption 2",
+  "year": 2018,
+  "developers": [],
+  "sitelinks": 61
+ },
+ {
+  "qid": "Q1248594",
+  "title": "Resident Evil",
+  "year": 1996,
+  "developers": [
+   "Capcom"
+  ],
+  "sitelinks": 44
+ },
+ {
+  "qid": "Q733992",
+  "title": "Resident Evil 2",
+  "year": 1998,
+  "developers": [
+   "Tiger Electronics",
+   "Factor 5",
+   "Capcom"
+  ],
+  "sitelinks": 42
+ },
+ {
+  "qid": "Q739784",
+  "title": "Resident Evil 3: Nemesis",
+  "year": 1999,
+  "developers": [
+   "Capcom"
+  ],
+  "sitelinks": 41
+ },
+ {
+  "qid": "Q275950",
+  "title": "Resident Evil 4",
+  "year": 2005,
+  "developers": [
+   "Capcom"
+  ],
+  "sitelinks": 50
+ },
+ {
+  "qid": "Q1050284",
+  "title": "Resident Evil Code: Veronica",
+  "year": 2000,
+  "developers": [
+   "Capcom"
+  ],
+  "sitelinks": 30
+ },
+ {
+  "qid": "Q454621",
+  "title": "Rise of Nations",
+  "year": 2003,
+  "developers": [
+   "Big Huge Games"
+  ],
+  "sitelinks": 34
+ },
+ {
+  "qid": "Q20031743",
+  "title": "Rocket League",
+  "year": 2015,
+  "developers": [
+   "Psyonix"
+  ],
+  "sitelinks": 38
+ },
+ {
+  "qid": "Q471803",
+  "title": "Rome: Total War",
+  "year": 2004,
+  "developers": [
+   "Creative Assembly",
+   "Feral Interactive"
+  ],
+  "sitelinks": 41
+ },
+ {
+  "qid": "Q187732",
+  "title": "RuneScape",
+  "year": 2001,
+  "developers": [
+   "Jagex Ltd."
+  ],
+  "sitelinks": 45
+ },
+ {
+  "qid": "Q215861",
+  "title": "S.T.A.L.K.E.R.: Тень Чернобыля",
+  "year": 2007,
+  "developers": [
+   "GSC Game World"
+  ],
+  "sitelinks": 45
+ },
+ {
+  "qid": "Q106827",
+  "title": "Second Life",
+  "year": 2003,
+  "developers": [
+   "Linden Lab"
+  ],
+  "sitelinks": 55
+ },
+ {
+  "qid": "Q24050047",
+  "title": "Sid Meier’s Civilization VI",
+  "year": 2016,
+  "developers": [
+   "Firaxis Games"
+  ],
+  "sitelinks": 41
+ },
+ {
+  "qid": "Q753164",
+  "title": "Silent Hill",
+  "year": 1999,
+  "developers": [
+   "Konami",
+   "Team Silent"
+  ],
+  "sitelinks": 39
+ },
+ {
+  "qid": "Q752835",
+  "title": "Silent Hill 2",
+  "year": 2001,
+  "developers": [
+   "Team Silent"
+  ],
+  "sitelinks": 43
+ },
+ {
+  "qid": "Q837338",
+  "title": "Silent Hill 3",
+  "year": 2003,
+  "developers": [
+   "Konami"
+  ],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q613124",
+  "title": "Silent Hill 4: The Room",
+  "year": 2004,
+  "developers": [
+   "Team Silent"
+  ],
+  "sitelinks": 32
+ },
+ {
+  "qid": "Q1767176",
+  "title": "SimCity 2000",
+  "year": 1993,
+  "developers": [
+   "Maxis",
+   "Full Fat"
+  ],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q1069059",
+  "title": "Sonic Adventure",
+  "year": 1998,
+  "developers": [
+   "Sonic Team",
+   "Now Production"
+  ],
+  "sitelinks": 34
+ },
+ {
+  "qid": "Q37123",
+  "title": "Sonic the Hedgehog",
+  "year": 1991,
+  "developers": [
+   "Sonic Team",
+   "Konami"
+  ],
+  "sitelinks": 41
+ },
+ {
+  "qid": "Q35627",
+  "title": "Sonic the Hedgehog 2",
+  "year": 1992,
+  "developers": [
+   "Sonic Team"
+  ],
+  "sitelinks": 33
+ },
+ {
+  "qid": "Q856562",
+  "title": "Sonic the Hedgehog 3",
+  "year": 1994,
+  "developers": [
+   "Sonic Team"
+  ],
+  "sitelinks": 30
+ },
+ {
+  "qid": "Q220665",
+  "title": "Space Invaders",
+  "year": 1978,
+  "developers": [
+   "Taito Corporation"
+  ],
+  "sitelinks": 52
+ },
+ {
+  "qid": "Q25340029",
+  "title": "Spider-Man",
+  "year": 2018,
+  "developers": [
+   "Insomniac Games"
+  ],
+  "sitelinks": 38
+ },
+ {
+  "qid": "Q210844",
+  "title": "Spore",
+  "year": 2008,
+  "developers": [
+   "Maxis"
+  ],
+  "sitelinks": 50
+ },
+ {
+  "qid": "Q858391",
+  "title": "Spyro the Dragon",
+  "year": 1998,
+  "developers": [
+   "Insomniac Games"
+  ],
+  "sitelinks": 33
+ },
+ {
+  "qid": "Q725902",
+  "title": "Star Wars: Knights of the Old Republic",
+  "year": 2003,
+  "developers": [
+   "Bioware"
+  ],
+  "sitelinks": 38
+ },
+ {
+  "qid": "Q23013817",
+  "title": "Stardew Valley",
+  "year": 2016,
+  "developers": [
+   "Эрик Барони",
+   "ConcernedApe LLC"
+  ],
+  "sitelinks": 46
+ },
+ {
+  "qid": "Q1133204",
+  "title": "Street Fighter II",
+  "year": 1991,
+  "developers": [
+   "Capcom"
+  ],
+  "sitelinks": 32
+ },
+ {
+  "qid": "Q9176944",
+  "title": "Subway Surfers",
+  "year": 2012,
+  "developers": [
+   "Kiloo",
+   "SYBO Games"
+  ],
+  "sitelinks": 48
+ },
+ {
+  "qid": "Q216995",
+  "title": "Super Mario 64",
+  "year": 1996,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development"
+  ],
+  "sitelinks": 51
+ },
+ {
+  "qid": "Q11168",
+  "title": "Super Mario Bros.",
+  "year": 1985,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development"
+  ],
+  "sitelinks": 80
+ },
+ {
+  "qid": "Q854479",
+  "title": "Super Mario Bros. 2",
+  "year": 1988,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development"
+  ],
+  "sitelinks": 41
+ },
+ {
+  "qid": "Q639619",
+  "title": "Super Mario Bros. 3",
+  "year": 1988,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development"
+  ],
+  "sitelinks": 46
+ },
+ {
+  "qid": "Q631331",
+  "title": "Super Mario Bros.: The Lost Levels",
+  "year": 1986,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development"
+  ],
+  "sitelinks": 37
+ },
+ {
+  "qid": "Q170489",
+  "title": "Super Mario Galaxy",
+  "year": 2015,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development"
+  ],
+  "sitelinks": 39
+ },
+ {
+  "qid": "Q854487",
+  "title": "Super Mario Galaxy 2",
+  "year": 2025,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development"
+  ],
+  "sitelinks": 33
+ },
+ {
+  "qid": "Q1061560",
+  "title": "Super Mario Kart",
+  "year": 1992,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development"
+  ],
+  "sitelinks": 36
+ },
+ {
+  "qid": "Q647249",
+  "title": "Super Mario Land",
+  "year": 1989,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development"
+  ],
+  "sitelinks": 36
+ },
+ {
+  "qid": "Q596392",
+  "title": "Super Mario Land 2: 6 Golden Coins",
+  "year": 1992,
+  "developers": [
+   "Nintendo Research & Development 1"
+  ],
+  "sitelinks": 30
+ },
+ {
+  "qid": "Q28234671",
+  "title": "Super Mario Odyssey",
+  "year": 2017,
+  "developers": [
+   "Nintendo"
+  ],
+  "sitelinks": 42
+ },
+ {
+  "qid": "Q1063119",
+  "title": "Super Mario RPG: Legend of the Seven Stars",
+  "year": 1996,
+  "developers": [
+   "Square"
+  ],
+  "sitelinks": 30
+ },
+ {
+  "qid": "Q639955",
+  "title": "Super Mario Sunshine",
+  "year": 2002,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development"
+  ],
+  "sitelinks": 34
+ },
+ {
+  "qid": "Q1194825",
+  "title": "Super Metroid",
+  "year": 1994,
+  "developers": [
+   "Nintendo Research & Development 1"
+  ],
+  "sitelinks": 30
+ },
+ {
+  "qid": "Q870981",
+  "title": "Super Smash Bros.",
+  "year": 1999,
+  "developers": [
+   "HAL Laboratory"
+  ],
+  "sitelinks": 32
+ },
+ {
+  "qid": "Q1052131",
+  "title": "Super Smash Bros. Melee",
+  "year": 2001,
+  "developers": [
+   "HAL Laboratory"
+  ],
+  "sitelinks": 33
+ },
+ {
+  "qid": "Q54093632",
+  "title": "Super Smash Bros. Ultimate",
+  "year": 2018,
+  "developers": [
+   "Bandai Namco Studios",
+   "Sora Ltd."
+  ],
+  "sitelinks": 37
+ },
+ {
+  "qid": "Q382108",
+  "title": "Team Fortress 2",
+  "year": 2007,
+  "developers": [
+   "Valve Corporation"
+  ],
+  "sitelinks": 72
+ },
+ {
+  "qid": "Q1799621",
+  "title": "Team Fortress Classic",
+  "year": 1999,
+  "developers": [
+   "Valve Corporation"
+  ],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q1062106",
+  "title": "Tekken 3",
+  "year": 1996,
+  "developers": [
+   "Namco"
+  ],
+  "sitelinks": 38
+ },
+ {
+  "qid": "Q214142",
+  "title": "The Battle for Wesnoth",
+  "year": 2005,
+  "developers": [],
+  "sitelinks": 42
+ },
+ {
+  "qid": "Q49607",
+  "title": "The Elder Scrolls IV: Oblivion",
+  "year": 2006,
+  "developers": [
+   "Superscape",
+   "4J Studios",
+   "Bethesda Game Studios"
+  ],
+  "sitelinks": 45
+ },
+ {
+  "qid": "Q370055",
+  "title": "The Legend of Zelda: A Link to the Past",
+  "year": 1991,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development"
+  ],
+  "sitelinks": 38
+ },
+ {
+  "qid": "Q17185964",
+  "title": "The Legend of Zelda: Breath of the Wild",
+  "year": 2017,
+  "developers": [
+   "Monolith Soft",
+   "Nintendo Entertainment Planning & Development"
+  ],
+  "sitelinks": 52
+ },
+ {
+  "qid": "Q1060323",
+  "title": "The Legend of Zelda: Link’s Awakening",
+  "year": 1993,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development"
+  ],
+  "sitelinks": 30
+ },
+ {
+  "qid": "Q732943",
+  "title": "The Legend of Zelda: Majora’s Mask",
+  "year": 2000,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development"
+  ],
+  "sitelinks": 38
+ },
+ {
+  "qid": "Q213911",
+  "title": "The Legend of Zelda: Ocarina of Time",
+  "year": 1998,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development",
+   "Nintendo"
+  ],
+  "sitelinks": 43
+ },
+ {
+  "qid": "Q64577191",
+  "title": "The Legend of Zelda: Tears of the Kingdom",
+  "year": 2023,
+  "developers": [
+   "Monolith Soft",
+   "Nintendo Entertainment Planning & Development"
+  ],
+  "sitelinks": 34
+ },
+ {
+  "qid": "Q474798",
+  "title": "The Legend of Zelda: The Minish Cap",
+  "year": 2004,
+  "developers": [
+   "Capcom"
+  ],
+  "sitelinks": 30
+ },
+ {
+  "qid": "Q735613",
+  "title": "The Legend of Zelda: Twilight Princess",
+  "year": 2017,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development"
+  ],
+  "sitelinks": 37
+ },
+ {
+  "qid": "Q429246",
+  "title": "The Need for Speed",
+  "year": 1994,
+  "developers": [
+   "EA Vancouver"
+  ],
+  "sitelinks": 33
+ },
+ {
+  "qid": "Q179247",
+  "title": "The Secret of Monkey Island",
+  "year": 1990,
+  "developers": [
+   "LucasArts Entertainment"
+  ],
+  "sitelinks": 30
+ },
+ {
+  "qid": "Q184816",
+  "title": "The Sims",
+  "year": 2000,
+  "developers": [
+   "Maxis"
+  ],
+  "sitelinks": 60
+ },
+ {
+  "qid": "Q182771",
+  "title": "The Sims 2",
+  "year": 2004,
+  "developers": [
+   "Maxis"
+  ],
+  "sitelinks": 53
+ },
+ {
+  "qid": "Q185482",
+  "title": "The Sims 3",
+  "year": 2009,
+  "developers": [
+   "The Sims Studio",
+   "Maxis",
+   "EA Mobile",
+   "Edge of Reality"
+  ],
+  "sitelinks": 55
+ },
+ {
+  "qid": "Q12579896",
+  "title": "The Sims 4",
+  "year": 2014,
+  "developers": [
+   "Maxis",
+   "The Sims Studio"
+  ],
+  "sitelinks": 52
+ },
+ {
+  "qid": "Q17183996",
+  "title": "Tom Clancy's Rainbow Six Siege",
+  "year": 2015,
+  "developers": [
+   "Ubisoft Chengdu",
+   "Ubisoft Toronto",
+   "Ubisoft Kyiv",
+   "Ubisoft Shanghai"
+  ],
+  "sitelinks": 39
+ },
+ {
+  "qid": "Q317620",
+  "title": "Tomb Raider",
+  "year": 1996,
+  "developers": [
+   "Core Design"
+  ],
+  "sitelinks": 43
+ },
+ {
+  "qid": "Q1757876",
+  "title": "Tomb Raider",
+  "year": 2013,
+  "developers": [
+   "Crystal Dynamics",
+   "Eidos Montreal",
+   "Nixxes Software"
+  ],
+  "sitelinks": 41
+ },
+ {
+  "qid": "Q816451",
+  "title": "Tomb Raider II",
+  "year": 1997,
+  "developers": [
+   "MacSoft Games",
+   "Core Design"
+  ],
+  "sitelinks": 34
+ },
+ {
+  "qid": "Q1123794",
+  "title": "Tomb Raider III: Adventures of Lara Croft",
+  "year": 1998,
+  "developers": [
+   "Core Design"
+  ],
+  "sitelinks": 30
+ },
+ {
+  "qid": "Q21039924",
+  "title": "Undertale",
+  "year": 2015,
+  "developers": [
+   "Тоби Фокс",
+   "8-4"
+  ],
+  "sitelinks": 58
+ },
+ {
+  "qid": "Q627877",
+  "title": "Unreal Tournament",
+  "year": 1999,
+  "developers": [],
+  "sitelinks": 32
+ },
+ {
+  "qid": "Q86919275",
+  "title": "Valorant",
+  "year": 2020,
+  "developers": [
+   "Riot Games"
+  ],
+  "sitelinks": 51
+ },
+ {
+  "qid": "Q106928099",
+  "title": "Victoria 3",
+  "year": 2022,
+  "developers": [],
+  "sitelinks": 31
+ },
+ {
+  "qid": "Q4052939",
+  "title": "War Thunder",
+  "year": 2012,
+  "developers": [
+   "Gaijin Entertainment"
+  ],
+  "sitelinks": 46
+ },
+ {
+  "qid": "Q741716",
+  "title": "Warcraft II: Tides of Darkness",
+  "year": 1995,
+  "developers": [
+   "Blizzard Entertainment"
+  ],
+  "sitelinks": 33
+ },
+ {
+  "qid": "Q207948",
+  "title": "Warcraft III: Reign of Chaos",
+  "year": 2002,
+  "developers": [
+   "Blizzard Entertainment"
+  ],
+  "sitelinks": 51
+ },
+ {
+  "qid": "Q207885",
+  "title": "Warcraft: Orcs & Humans",
+  "year": 1994,
+  "developers": [
+   "Blizzard Entertainment"
+  ],
+  "sitelinks": 38
+ },
+ {
+  "qid": "Q1371726",
+  "title": "Watch Dogs",
+  "year": 2014,
+  "developers": [],
+  "sitelinks": 38
+ },
+ {
+  "qid": "Q71936",
+  "title": "Wii Sports",
+  "year": 2006,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development"
+  ],
+  "sitelinks": 45
+ },
+ {
+  "qid": "Q18940",
+  "title": "Wolfenstein 3D",
+  "year": 1992,
+  "developers": [
+   "Raven Software",
+   "Nerve Software",
+   "Interplay Entertainment"
+  ],
+  "sitelinks": 37
+ },
+ {
+  "qid": "Q590342",
+  "title": "World of Tanks",
+  "year": 2010,
+  "developers": [
+   "Wargaming.net"
+  ],
+  "sitelinks": 46
+ },
+ {
+  "qid": "Q187339",
+  "title": "Zelda II: The Adventure of Link",
+  "year": 1987,
+  "developers": [
+   "Nintendo Entertainment Analysis and Development"
+  ],
+  "sitelinks": 36
+ },
+ {
+  "qid": "Q287637",
+  "title": "Ведьмак",
+  "year": 2007,
+  "developers": [
+   "CD Projekt RED"
+  ],
+  "sitelinks": 43
+ },
+ {
+  "qid": "Q4267401",
+  "title": "Ведьмак 3: Дикая Охота",
+  "year": 2015,
+  "developers": [
+   "CD Projekt RED"
+  ],
+  "sitelinks": 54
+ },
+ {
+  "qid": "Q65059474",
+  "title": "Геншин Импакт",
+  "year": 2020,
+  "developers": [
+   "miHoYo"
+  ],
+  "sitelinks": 64
+ },
+ {
+  "qid": "Q71910",
+  "title": "Тетрис",
+  "year": 1985,
+  "developers": [
+   "Похилько, Владимир Иванович",
+   "Вадим Герасимов",
+   "Алексей Пажитнов"
+  ],
+  "sitelinks": 95
+ },
+ {
+  "qid": "Q170331",
+  "title": "Травиан",
+  "year": 2004,
+  "developers": [
+   "Travian Games"
+  ],
+  "sitelinks": 53
+ }
+]

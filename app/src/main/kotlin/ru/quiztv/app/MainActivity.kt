@@ -215,6 +215,10 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        // Back closes the per-player answer breakdown first, returning to the results.
+        if (renderer.closePlayerDetails()) {
+            return
+        }
         if (modeSelectOpen) {
             modeSelectOpen = false
             modeStartPending = false
@@ -228,11 +232,35 @@ class MainActivity : Activity() {
         }
         val state = currentState
         if (state == null || server == null || state.phase == Phase.LOBBY) {
-            @Suppress("DEPRECATION")
-            super.onBackPressed()
+            exitCompletely()
             return
         }
         showAbortDialog()
+    }
+
+    /**
+     * "Back" in the lobby closes the app for real: stops the quiz server,
+     * removes the task from recents and terminates the process, so nothing
+     * stays hanging in the background.
+     */
+    private fun exitCompletely() {
+        destroyed = true
+        handler.removeCallbacksAndMessages(null)
+        releaseWifiLock()
+        val srv = server
+        server = null
+        currentState = null
+        srv?.setStateListener(null)
+        srv?.setOnHostMessageListener(null)
+        if (srv != null) {
+            Thread({ srv.stop() }, "quiz-stop").start()
+        }
+        finishAndRemoveTask()
+        // Give the system a moment to process finishAndRemoveTask, then make
+        // sure the process is gone as well (no cached background process).
+        Handler(Looper.getMainLooper()).postDelayed({
+            android.os.Process.killProcess(android.os.Process.myPid())
+        }, 250L)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {

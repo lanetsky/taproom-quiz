@@ -14,3 +14,4 @@ keystore.properties
 *.jks
 __pycache__/
 *.pyc
+tools/.wd_raw/

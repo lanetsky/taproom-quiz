@@ -124,6 +124,8 @@ class GameEngineTest {
         assertEquals(4, s.question!!.options.size)
         assertEquals(config.questionDurationMs, s.remainingMs)
         assertNull(s.reveal)
+        assertNull("Active question must not expose answer details", s.answerDetails)
+        assertTrue(s.roundResults == null)
         assertEquals(2, s.rounds.size)
 
         // p1 answers wrong at 5000; duplicate and stale-index answers are ignored.
@@ -149,9 +151,9 @@ class GameEngineTest {
         assertEquals(3, r1p1.chosenIndex)
         assertEquals(0, r1p1.points)
         assertTrue(r1p2.correct)
-        // 15000 ms left of 20000 -> 1000 + 375
-        assertEquals(1375, r1p2.points)
-        assertEquals(1375, r1p2.score)
+        // 15000 ms left of 20000 -> 1000 + 400
+        assertEquals(1400, r1p2.points)
+        assertEquals(1400, r1p2.score)
 
         // Reveal lasts 5000 ms; next question starts automatically at 13000.
         assertFalse(engine.onTick(12999))
@@ -189,13 +191,28 @@ class GameEngineTest {
         assertEquals(2, round1.size)
         assertEquals(p2, round1[0].playerId)
         assertEquals(1, round1[0].place)
-        assertEquals(2875, round1[0].score)
-        assertEquals(2875, round1[0].roundScore)
+        assertEquals(2900, round1[0].score)
+        assertEquals(2900, round1[0].roundScore)
         assertEquals(2, round1[0].correctCount)
         assertEquals(p1, round1[1].playerId)
         assertEquals(0, round1[1].score)
         assertEquals("Раунд 0", s.roundTheme)
         assertNull(s.reveal)
+        // Per-question marks for this round: p2 answered both correctly,
+        // p1 answered the first one wrong and missed the second one.
+        assertEquals(listOf(true, true), round1[0].answers!!.map { it.correct })
+        assertEquals(listOf(true, true), round1[0].answers!!.map { it.answered })
+        assertEquals(listOf(false, false), round1[1].answers!!.map { it.correct })
+        assertEquals(listOf(true, false), round1[1].answers!!.map { it.answered })
+        assertEquals(listOf(3, -1), round1[1].answers!!.map { it.chosenIndex })
+        // Answer details carry the question and the correct option for the breakdown.
+        val roundDetails = s.answerDetails!!
+        assertEquals(2, roundDetails.size)
+        assertEquals("Вопрос 0-0", roundDetails[0].text)
+        assertEquals(0, roundDetails[0].correctIndex)
+        assertEquals("Вопрос 0-1", roundDetails[1].text)
+        assertEquals(1, roundDetails[1].correctIndex)
+        assertEquals(listOf(0, 1), roundDetails.map { it.questionIndex })
 
         // TV presses OK: round 2 intro starts, round scores reset, total scores stay.
         assertTrue(engine.hostContinue(39000))
@@ -203,7 +220,7 @@ class GameEngineTest {
         assertEquals(Phase.ROUND_INTRO, s.phase)
         assertEquals(1, s.roundIndex)
         assertTrue(s.players.all { it.roundScore == 0 })
-        assertEquals(2875, s.players.first { it.id == p2 }.score)
+        assertEquals(2900, s.players.first { it.id == p2 }.score)
         assertFalse("OK is ignored during the intro", engine.hostContinue(39500))
 
         assertTrue(engine.onTick(42000))
@@ -212,14 +229,14 @@ class GameEngineTest {
         assertEquals(1, s.roundIndex)
         assertEquals(0, s.questionIndex)
 
-        // Q1 of round 2: p1 correct at 43000 (+1475), p2 correct at 45000 (+1425).
+        // Q1 of round 2: p1 correct at 43000 (+1500), p2 correct at 45000 (+1500).
         assertTrue(engine.answer(p1, 1, 0, 0, 43000))
         assertTrue(engine.answer(p2, 1, 0, 0, 45000))
         s = engine.snapshot(45000)
         assertEquals(Phase.REVEAL, s.phase)
         val round2q1 = s.reveal!!
-        assertEquals(1475, round2q1.results.first { it.playerId == p1 }.points)
-        assertEquals(1425, round2q1.results.first { it.playerId == p2 }.points)
+        assertEquals(1500, round2q1.results.first { it.playerId == p1 }.points)
+        assertEquals(1500, round2q1.results.first { it.playerId == p2 }.points)
         assertEquals(3000, round2q1.results.first { it.playerId == p2 }.elapsedMs)
 
         // Q2 of round 2 starts at 50000: p1 correct (+1500), p2 wrong (+0).
@@ -237,12 +254,12 @@ class GameEngineTest {
         assertEquals(Phase.ROUND_RESULT, s.phase)
         val round2 = s.roundResults!!
         assertEquals(p2, round2[0].playerId)
-        assertEquals(4300, round2[0].score)
-        assertEquals(1425, round2[0].roundScore)
+        assertEquals(4400, round2[0].score)
+        assertEquals(1500, round2[0].roundScore)
         assertEquals(3, round2[0].correctCount)
         assertEquals(p1, round2[1].playerId)
-        assertEquals(2975, round2[1].score)
-        assertEquals(2975, round2[1].roundScore)
+        assertEquals(3000, round2[1].score)
+        assertEquals(3000, round2[1].roundScore)
         assertEquals(2, round2[1].correctCount)
 
         // Final standings.
@@ -251,9 +268,22 @@ class GameEngineTest {
         assertEquals(Phase.FINAL, s.phase)
         val final = s.finalResults!!
         assertEquals(listOf(p2, p1), final.map { it.playerId })
-        assertEquals(listOf(4300, 2975), final.map { it.score })
+        assertEquals(listOf(4400, 3000), final.map { it.score })
         assertEquals(listOf(1, 2), final.map { it.place })
         assertNull(s.roundResults)
+        // Final marks cover the whole game: 3 questions per player + chosen options.
+        assertEquals(listOf(true, true, true, false), final[0].answers!!.map { it.correct })
+        assertEquals(listOf(0, 1, 0, 0), final[0].answers!!.map { it.chosenIndex })
+        assertEquals(listOf(1400, 1500, 1500, 0), final[0].answers!!.map { it.points })
+        assertEquals(listOf(false, false, true, true), final[1].answers!!.map { it.correct })
+        assertEquals(listOf(true, false, true, true), final[1].answers!!.map { it.answered })
+        assertEquals(listOf(3, -1, 0, 1), final[1].answers!!.map { it.chosenIndex })
+        assertEquals(listOf(0, 0, 1500, 1500), final[1].answers!!.map { it.points })
+        val finalDetails = s.answerDetails!!
+        assertEquals(4, finalDetails.size)
+        assertEquals(listOf(0, 0, 1, 1), finalDetails.map { it.roundIndex })
+        assertEquals(listOf("Вопрос 0-0", "Вопрос 0-1", "Вопрос 1-0", "Вопрос 1-1"), finalDetails.map { it.text })
+        assertEquals(listOf(0, 1, 0, 1), finalDetails.map { it.correctIndex })
 
         // "Play again" returns to the lobby, keeps connected players and resets scores.
         assertTrue(engine.hostContinue(56000))
@@ -263,6 +293,7 @@ class GameEngineTest {
         assertTrue(s.players.all { it.score == 0 && it.roundScore == 0 && it.correctCount == 0 && it.connected })
         assertTrue(s.rounds.isEmpty())
         assertNull(s.finalResults)
+        assertNull(s.answerDetails)
 
         // Existing players keep their tokens; a new player may join the reopened lobby.
         val rejoin = engine.join("Новое имя", token1, 56000)
@@ -308,7 +339,7 @@ class GameEngineTest {
         assertEquals(-1, p1Result.chosenIndex)
         assertEquals(0, p1Result.points)
         val p2Result = s.reveal!!.results.first { it.playerId == p2.playerId }
-        assertEquals(1450, p2Result.points)
+        assertEquals(1500, p2Result.points)
 
         // p1 reconnects with the original token even while the game is in progress.
         val reconnected = engine.join("Другое имя", p1.token, 4000)
@@ -376,8 +407,8 @@ class GameEngineTest {
         val reveal = revealNode.getAsJsonObject("reveal")
         assertTrue(reveal.has("correctIndex"))
         assertTrue(reveal.has("distribution"))
-        // 18000 ms left of 20000 -> 1000 + 450
-        assertEquals(1450, engine.snapshot(5000).reveal!!.results.first().points)
+        // 18000 ms left of 20000 -> 1000 + 500
+        assertEquals(1500, engine.snapshot(5000).reveal!!.results.first().points)
         assertNotNull(engine.youFor(p1))
     }
 
@@ -434,7 +465,7 @@ class GameEngineTest {
         assertTrue(engine.startGame(0).ok)
         assertTrue(engine.onTick(3000))
 
-        // p1 answers correctly before the pause: 19000 ms left -> 1000 + 475.
+        // p1 answers correctly before the pause: 19000 ms left -> 1000 + 500.
         assertTrue(engine.answer(p1, 0, 0, 0, 4000))
 
         // Pause at 5000: deadline (23000) and phase start (3000) must stay frozen.
@@ -457,14 +488,14 @@ class GameEngineTest {
         assertEquals(Phase.QUESTION, s.phase)
         assertEquals(18000L, s.remainingMs)
 
-        // p2 answers at 17000: elapsed excludes the pause (4000 ms), bonus 16000/20000 -> 1400.
+        // p2 answers at 17000: elapsed excludes the pause (4000 ms); 16000 ms left -> 1000 + 400.
         assertTrue(engine.answer(p2, 0, 0, 0, 17000))
         s = engine.snapshot(17000)
         assertEquals(Phase.REVEAL, s.phase)
         val reveal = s.reveal!!
         val r1 = reveal.results.first { it.playerId == p1 }
         val r2 = reveal.results.first { it.playerId == p2 }
-        assertEquals(1475, r1.points)
+        assertEquals(1500, r1.points)
         assertEquals(1000L, r1.elapsedMs)
         assertEquals(1400, r2.points)
         assertEquals(4000L, r2.elapsedMs)
@@ -484,7 +515,7 @@ class GameEngineTest {
         assertTrue(engine.onTick(54000))
         s = engine.snapshot(54000)
         assertEquals(Phase.ROUND_RESULT, s.phase)
-        assertEquals(1475, s.roundResults!![0].score)
+        assertEquals(1500, s.roundResults!![0].score)
         assertEquals(1400, s.roundResults!![1].score)
     }
 
@@ -517,7 +548,7 @@ class GameEngineTest {
         assertEquals(Phase.REVEAL, s.phase)
         assertFalse(s.paused)
         assertEquals(2, s.reveal!!.results.size)
-        assertEquals(1475, s.reveal!!.results.first { it.playerId == p1 }.points)
+        assertEquals(1500, s.reveal!!.results.first { it.playerId == p1 }.points)
         assertEquals(0, s.reveal!!.results.first { it.playerId == p2 }.points)
     }
 

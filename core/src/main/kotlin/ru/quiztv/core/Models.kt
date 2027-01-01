@@ -106,6 +106,29 @@ data class RevealDto(
     val results: List<RevealResultDto>
 )
 
+/**
+ * One answer of a player in the question-by-question history shown on the
+ * results screens: correct, wrong or missed (no answer before the timeout).
+ */
+data class AnswerMarkDto(
+    val correct: Boolean,
+    val answered: Boolean,
+    val points: Int = 0,
+    val chosenIndex: Int = -1
+)
+
+/**
+ * A question with its correct option, exposed only on result screens
+ * (ROUND_RESULT / FINAL) so the TV and phones can show a detailed breakdown.
+ */
+data class AnsweredQuestionDto(
+    val roundIndex: Int,
+    val questionIndex: Int,
+    val text: String,
+    val options: List<String>,
+    val correctIndex: Int
+)
+
 data class StandingDto(
     val place: Int,
     val playerId: String,
@@ -113,7 +136,10 @@ data class StandingDto(
     val roundScore: Int,
     val score: Int,
     val correctCount: Int,
-    val connected: Boolean
+    val connected: Boolean,
+    // Per-question marks: only for the current round in roundResults and for
+    // the whole game in finalResults. Null in other snapshots.
+    val answers: List<AnswerMarkDto>? = null
 )
 
 /**
@@ -139,7 +165,11 @@ data class GameStateSnapshot(
     val connectedCount: Int = 0,
     val reveal: RevealDto? = null,
     val roundResults: List<StandingDto>? = null,
-    val finalResults: List<StandingDto>? = null
+    val finalResults: List<StandingDto>? = null,
+    // Questions of the current round (ROUND_RESULT) or of the whole game
+    // (FINAL) with the correct options, for the "player answers" breakdown.
+    // Null in every other phase, so active questions never leak answers.
+    val answerDetails: List<AnsweredQuestionDto>? = null
 )
 
 data class YouDto(

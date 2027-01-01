@@ -1,0 +1,339 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Processes cached Wikidata SPARQL facts into question-bank fact files.
+
+Input:  tools/.wd_raw/ with films_*, songs_*, albums_*, games_*,
+        film_country_*, film_composer_* (raw SPARQL JSON, see fetch_wikidata.py)
+Output: tools/data/cinema_facts.json
+        tools/data/music_facts.json
+        tools/data/games_facts.json
+
+Entity labels (Russian preferred, English fallback) are resolved through the
+Wikidata API and cached in tools/.wd_raw/labels.json.
+
+Usage:
+    python tools/process_wikidata.py [raw_dir]
+
+The raw cache is not stored in the repository: run fetch_wikidata.py to
+download it again from Wikidata (CC0).
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+import time
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = ROOT / "tools" / "data"
+RAW_DIR = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "tools" / ".wd_raw"
+
+API = "https://www.wikidata.org/w/api.php"
+UA = "TaproomQuizBot/1.0 (quiz data for open-source quiz app; contact: lanetsky)"
+
+RUSSIAN_MARKERS = (
+    "росси", "ссср", "совет", "russian", "soviet", "russia", "ussr",
+    "рсфср", "sfsr",
+)
+
+
+def qid_of(uri: str) -> str:
+    return uri.rsplit("/", 1)[-1] if uri else ""
+
+
+def clean(text: str) -> str:
+    return re.sub(r"\s+", " ", str(text or "").strip())
+
+
+def load(name: str) -> list[dict]:
+    path = RAW_DIR / name
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return data.get("results", {}).get("bindings", [])
+
+
+def year_of(value: str) -> int | None:
+    m = re.match(r"(\d{4})", str(value or ""))
+    if not m:
+        return None
+    year = int(m.group(1))
+    return year if 1900 <= year <= 2026 else None
+
+
+# ------------------------------------------------------------------ labels
+
+def load_cache() -> dict[str, str | None]:
+    path = RAW_DIR / "labels.json"
+    if path.exists():
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {}
+
+
+def save_cache(cache: dict[str, str | None]) -> None:
+    (RAW_DIR / "labels.json").write_text(
+        json.dumps(cache, ensure_ascii=False, sort_keys=True), encoding="utf-8")
+
+
+def resolve_labels(qids: set[str], cache: dict[str, str | None]) -> None:
+    missing = sorted(q for q in qids if q and q not in cache)
+    for i in range(0, len(missing), 50):
+        batch = missing[i:i + 50]
+        params = urllib.parse.urlencode({
+            "action": "wbgetentities",
+            "ids": "|".join(batch),
+            "props": "labels",
+            "languages": "ru|en",
+            "format": "json",
+            "formatversion": "2",
+        })
+        req = urllib.request.Request(API + "?" + params, headers={"User-Agent": UA})
+        last = None
+        data = None
+        for attempt in range(7):
+            try:
+                with urllib.request.urlopen(req, timeout=40) as r:
+                    data = json.load(r)
+                break
+            except Exception as e:  # noqa: BLE001
+                last = e
+                # 429 Too Many Requests: back off politely and retry.
+                retry_after = None
+                headers = getattr(e, "headers", None)
+                if headers is not None:
+                    try:
+                        retry_after = float(headers.get("Retry-After"))
+                    except (TypeError, ValueError):
+                        retry_after = None
+                time.sleep(retry_after if retry_after else 4 + attempt * 5)
+        if data is None:
+            raise RuntimeError(f"label lookup failed for {batch[:3]}…: {last}")
+        entities = data.get("entities", {})
+        for q in batch:
+            ent = entities.get(q) or {}
+            labels = ent.get("labels") or {}
+            label = (labels.get("ru") or {}).get("value") or (labels.get("en") or {}).get("value")
+            cache[q] = clean(label) if label else None
+        save_cache(cache)
+        time.sleep(0.6)
+
+
+def has_marker(labels) -> bool:
+    for value in labels:
+        if value and any(marker in value.lower() for marker in RUSSIAN_MARKERS):
+            return True
+    return False
+
+
+def label(cache: dict[str, str | None], q: str) -> str:
+    value = cache.get(q) or ""
+    if not value or re.fullmatch(r"Q\d+", value):
+        return ""
+    return value
+
+
+def title_label(cache, q: str) -> str:
+    value = label(cache, q)
+    if value.startswith("http"):
+        return ""
+    return value
+
+
+# ------------------------------------------------------------------- films
+
+def collect_films(cache: dict[str, str | None]) -> list[dict]:
+    films: dict[str, dict] = {}
+    for path in sorted(RAW_DIR.glob("films_*.json")):
+        for row in load(path.name):
+            q = qid_of(row.get("film", {}).get("value", ""))
+            if not q:
+                continue
+            item = films.setdefault(q, {"years": set(), "directors": [], "countries": [], "composers": [], "sitelinks": 0})
+            rq = qid_of(row.get("director", {}).get("value", ""))
+            if rq and rq not in item["directors"]:
+                item["directors"].append(rq)
+            y = year_of(row.get("date", {}).get("value", ""))
+            if y:
+                item["years"].add(y)
+            try:
+                item["sitelinks"] = max(item["sitelinks"], int(row.get("sitelinks", {}).get("value", 0)))
+            except ValueError:
+                pass
+    for path in sorted(RAW_DIR.glob("film_country_*.json")):
+        for row in load(path.name):
+            q = qid_of(row.get("film", {}).get("value", ""))
+            cq = qid_of(row.get("country", {}).get("value", ""))
+            if q in films and cq and cq not in films[q]["countries"]:
+                films[q]["countries"].append(cq)
+    for path in sorted(RAW_DIR.glob("film_composer_*.json")):
+        for row in load(path.name):
+            q = qid_of(row.get("film", {}).get("value", ""))
+            cq = qid_of(row.get("composer", {}).get("value", ""))
+            if q in films and cq and cq not in films[q]["composers"]:
+                films[q]["composers"].append(cq)
+
+    needed = set()
+    for q, item in films.items():
+        needed.add(q)
+        needed.update(item["directors"])
+        needed.update(item["countries"])
+        needed.update(item["composers"])
+    resolve_labels(needed, cache)
+
+    out = []
+    for q, item in films.items():
+        title = title_label(cache, q)
+        if not title or len(title) > 80 or not item["years"]:
+            continue
+        directors = [label(cache, x) for x in item["directors"]]
+        composers = [label(cache, x) for x in item["composers"]]
+        countries = [label(cache, x) for x in item["countries"]]
+        directors = [x for x in directors if x]
+        composers = [x for x in composers if x]
+        countries = [x for x in countries if x]
+        if has_marker(directors + composers + countries):
+            continue
+        if any(len(x) > 60 for x in directors + composers + countries):
+            continue
+        out.append({
+            "qid": q,
+            "title": title,
+            "year": min(item["years"]),
+            "years": sorted(item["years"]),
+            "directors": directors,
+            "countries": countries,
+            "composers": composers,
+            "sitelinks": item["sitelinks"],
+        })
+    out.sort(key=lambda x: (x["title"], x["year"]))
+    return out
+
+
+# ------------------------------------------------------------------- music
+
+def collect_music(cache: dict[str, str | None]) -> list[dict]:
+    facts: dict[tuple[str, str], dict] = {}
+    for kind, prefix in (("song", "songs_"), ("album", "albums_")):
+        for path in sorted(RAW_DIR.glob(prefix + "*.json")):
+            for row in load(path.name):
+                q = qid_of(row.get("item", {}).get("value", ""))
+                if not q:
+                    continue
+                item = facts.setdefault((kind, q), {"years": set(), "performers": [], "sitelinks": 0})
+                pq = qid_of(row.get("performer", {}).get("value", ""))
+                if pq and pq not in item["performers"]:
+                    item["performers"].append(pq)
+                y = year_of(row.get("date", {}).get("value", ""))
+                if y:
+                    item["years"].add(y)
+                try:
+                    item["sitelinks"] = max(item["sitelinks"], int(row.get("sitelinks", {}).get("value", 0)))
+                except ValueError:
+                    pass
+
+    needed = set()
+    for (kind, q), item in facts.items():
+        needed.add(q)
+        needed.update(item["performers"])
+    resolve_labels(needed, cache)
+
+    out = []
+    for (kind, q), item in facts.items():
+        title = title_label(cache, q)
+        if not title or len(title) > 75:
+            continue
+        performers = [label(cache, x) for x in item["performers"]]
+        performers = [x for x in performers if x]
+        if not performers or any(len(x) > 60 for x in performers):
+            continue
+        if has_marker(performers):
+            continue
+        out.append({
+            "qid": q,
+            "kind": kind,
+            "title": title,
+            "year": min(item["years"]) if item["years"] else None,
+            "years": sorted(item["years"]),
+            "performers": performers,
+            "sitelinks": item["sitelinks"],
+        })
+    out.sort(key=lambda x: (x["kind"], x["title"]))
+    return out
+
+
+# ------------------------------------------------------------------- games
+
+def collect_games(cache: dict[str, str | None]) -> list[dict]:
+    games: dict[str, dict] = {}
+    for path in sorted(RAW_DIR.glob("games_*.json")):
+        for row in load(path.name):
+            q = qid_of(row.get("item", {}).get("value", ""))
+            if not q:
+                continue
+            item = games.setdefault(q, {"years": set(), "developers": [], "sitelinks": 0})
+            dq = qid_of(row.get("developer", {}).get("value", ""))
+            if dq and dq not in item["developers"]:
+                item["developers"].append(dq)
+            y = year_of(row.get("date", {}).get("value", ""))
+            if y:
+                item["years"].add(y)
+            try:
+                item["sitelinks"] = max(item["sitelinks"], int(row.get("sitelinks", {}).get("value", 0)))
+            except ValueError:
+                pass
+
+    needed = set()
+    for q, item in games.items():
+        needed.add(q)
+        needed.update(item["developers"])
+    resolve_labels(needed, cache)
+
+    out = []
+    for q, item in games.items():
+        title = title_label(cache, q)
+        if not title or len(title) > 75 or not item["years"]:
+            continue
+        developers = [label(cache, x) for x in item["developers"]]
+        developers = [x for x in developers if x]
+        if any(len(x) > 60 for x in developers):
+            continue
+        out.append({
+            "qid": q,
+            "title": title,
+            "year": min(item["years"]),
+            "years": sorted(item["years"]),
+            "developers": developers,
+            "sitelinks": item["sitelinks"],
+        })
+    out.sort(key=lambda x: (x["title"], x["year"]))
+    return out
+
+
+def main() -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    cache = load_cache()
+    films = collect_films(cache)
+    music = collect_music(cache)
+    games = collect_games(cache)
+    (DATA_DIR / "cinema_facts.json").write_text(
+        json.dumps(films, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    (DATA_DIR / "music_facts.json").write_text(
+        json.dumps(music, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    (DATA_DIR / "games_facts.json").write_text(
+        json.dumps(games, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    raw = list(RAW_DIR.glob("*.json"))
+    print(f"raw files: {len(raw)}")
+    print(f"films: {len(films)}")
+    print(f"music: {len(music)} (songs={sum(1 for m in music if m['kind']=='song')}, "
+          f"albums={sum(1 for m in music if m['kind']=='album')})")
+    print(f"games: {len(games)}")
+
+
+if __name__ == "__main__":
+    main()

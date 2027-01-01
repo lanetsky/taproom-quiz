@@ -1,7 +1,6 @@
 package ru.quiztv.core
 
 import java.util.UUID
-import kotlin.math.roundToInt
 
 /**
  * Deterministic, thread-safe quiz state machine.
@@ -66,6 +65,10 @@ class GameEngine(
     private var reveal: RevealDto? = null
     private var roundResults: List<StandingDto>? = null
     private var finalResults: List<StandingDto>? = null
+    // Per-player answer history in question order: correct, wrong or missed.
+    private val answerHistory = LinkedHashMap<String, MutableList<AnswerMarkDto>>()
+    // Questions already played with their correct option (for result screens).
+    private val answeredQuestions = ArrayList<AnsweredQuestionDto>()
 
     @Synchronized
     fun currentVersion(): Long = version
@@ -204,6 +207,8 @@ class GameEngine(
         pauseStartedAt = 0L
         pausedByPlayerId = null
         answers.clear()
+        answerHistory.clear()
+        answeredQuestions.clear()
         reveal = null
         roundResults = null
         finalResults = null
@@ -244,7 +249,7 @@ class GameEngine(
                     phaseStartedAt = now
                     phaseEndsAt = now + config.roundIntroDurationMs
                 } else {
-                    finalResults = standings()
+                    finalResults = standings(allQuestions = true)
                     roundResults = null
                     reveal = null
                     phase = Phase.FINAL
@@ -468,9 +473,7 @@ class GameEngine(
             val isCorrect = answer != null && chosen == question.correctIndex
             var points = 0
             if (isCorrect && answer != null) {
-                val remaining = answer.remainingMsAtAnswer
-                    .coerceIn(0L, config.questionDurationMs)
-                points = 1000 + (500.0 * remaining / config.questionDurationMs).roundToInt()
+                points = scoreForAnswer(answer.remainingMsAtAnswer, config.questionDurationMs)
                 p.score += points
                 p.roundScore += points
                 p.correctCount += 1
@@ -487,7 +490,25 @@ class GameEngine(
                 correctCount = p.correctCount,
                 elapsedMs = answer?.elapsedMs ?: config.questionDurationMs
             )
+            answerHistory.getOrPut(p.id) { ArrayList() }
+                .add(
+                    AnswerMarkDto(
+                        correct = isCorrect,
+                        answered = answer != null,
+                        points = points,
+                        chosenIndex = chosen
+                    )
+                )
         }
+        answeredQuestions.add(
+            AnsweredQuestionDto(
+                roundIndex = roundIndex,
+                questionIndex = questionIndex,
+                text = question.text,
+                options = question.options,
+                correctIndex = question.correctIndex
+            )
+        )
 
         reveal = RevealDto(
             correctIndex = question.correctIndex,
@@ -506,7 +527,7 @@ class GameEngine(
             questionIndex++
             startQuestion(now)
         } else {
-            roundResults = standings()
+            roundResults = standings(round = roundIndex)
             reveal = null
             phase = Phase.ROUND_RESULT
             phaseStartedAt = now
@@ -535,6 +556,8 @@ class GameEngine(
         hostPlayerId = hostPlayerId?.takeIf { players[it]?.connected == true }
             ?: firstConnectedPlayerId()
         answers.clear()
+        answerHistory.clear()
+        answeredQuestions.clear()
         reveal = null
         roundResults = null
         finalResults = null
@@ -601,7 +624,12 @@ class GameEngine(
             connectedCount = players.values.count { it.connected },
             reveal = if (phase == Phase.REVEAL) reveal else null,
             roundResults = if (phase == Phase.ROUND_RESULT) roundResults else null,
-            finalResults = if (phase == Phase.FINAL) finalResults else null
+            finalResults = if (phase == Phase.FINAL) finalResults else null,
+            answerDetails = when (phase) {
+                Phase.ROUND_RESULT -> answeredQuestions.filter { it.roundIndex == roundIndex }
+                Phase.FINAL -> answeredQuestions.toList()
+                else -> null
+            }
         )
     }
 
@@ -628,14 +656,21 @@ class GameEngine(
         return round.questions.getOrNull(questionIndex)
     }
 
-    private fun standings(): List<StandingDto> {
+    private fun standings(allQuestions: Boolean = false, round: Int? = null): List<StandingDto> {
         val ordered = players.values.sortedWith(
             compareByDescending<PlayerState> { it.score }
                 .thenByDescending { it.correctCount }
                 .thenBy { it.totalCorrectMs }
                 .thenBy { it.name.lowercase() }
         )
+        val perRound = config.questionsPerRound
         return ordered.mapIndexed { index, p ->
+            val history = answerHistory[p.id].orEmpty()
+            val marks = when {
+                allQuestions -> history.toList()
+                round != null -> history.drop(round * perRound).take(perRound)
+                else -> null
+            }
             StandingDto(
                 place = index + 1,
                 playerId = p.id,
@@ -643,7 +678,8 @@ class GameEngine(
                 roundScore = p.roundScore,
                 score = p.score,
                 correctCount = p.correctCount,
-                connected = p.connected
+                connected = p.connected,
+                answers = marks
             )
         }
     }
@@ -673,5 +709,30 @@ class GameEngine(
     companion object {
         const val MAX_NAME_LENGTH = 24
         const val DEFAULT_GRACE_MS = 8_000L
+
+        /** A correct answer always gives this many points. */
+        const val BASE_POINTS = 1000
+
+        /**
+         * Speed bonus is paid in five round steps of 100 points: the faster
+         * the answer, the bigger the bonus (500 for the fastest fifth of the
+         * question time, then 400, 300, 200 and 100). Every score therefore
+         * ends in "00", so totals are easy to read and add up in your head.
+         */
+        const val SPEED_BONUS_STEPS = 5
+        const val SPEED_BONUS_STEP_POINTS = 100
+
+        fun scoreForAnswer(remainingMs: Long, questionDurationMs: Long): Int {
+            if (questionDurationMs <= 0L) return BASE_POINTS + SPEED_BONUS_STEPS * SPEED_BONUS_STEP_POINTS
+            val remaining = remainingMs.coerceIn(0L, questionDurationMs)
+            // Number of 1/5-th parts of the question time still left, rounded up.
+            val steps = ((remaining * SPEED_BONUS_STEPS + questionDurationMs - 1) / questionDurationMs)
+                .toInt()
+                .coerceIn(1, SPEED_BONUS_STEPS)
+            return BASE_POINTS + steps * SPEED_BONUS_STEP_POINTS
+        }
+
+        fun speedBonusForAnswer(remainingMs: Long, questionDurationMs: Long): Int =
+            scoreForAnswer(remainingMs, questionDurationMs) - BASE_POINTS
     }
 }

@@ -43,10 +43,17 @@
   var socketReady = false;
   var lastServerMessageAt = 0;
   var connBannerTimer = null;
+  // Guards against slow/hanging handshakes and against false-positive
+  // reconnects when the tab was hidden or timers were throttled.
+  var connectTimer = null;
+  var probeTimer = null;
   var themesCatalog = [];
   var hostModeSelect = false;
   var hostStartPending = false;
   var hostNotice = '';
+  // Player answer breakdown sheet (opened by tapping a name on the results).
+  var detailSheet = null;
+  var detailSheetVersion = null;
 
   // Dynamic references for the current view.
   var timerEl = null;
@@ -135,6 +142,20 @@
 
   // ------------------------------------------------------------- connection
 
+  function clearConnectTimer() {
+    if (connectTimer) {
+      window.clearTimeout(connectTimer);
+      connectTimer = null;
+    }
+  }
+
+  function clearProbeTimer() {
+    if (probeTimer) {
+      window.clearTimeout(probeTimer);
+      probeTimer = null;
+    }
+  }
+
   function dropSocket() {
     if (reconnectTimer) {
       window.clearTimeout(reconnectTimer);
@@ -144,6 +165,8 @@
       window.clearTimeout(connBannerTimer);
       connBannerTimer = null;
     }
+    clearConnectTimer();
+    clearProbeTimer();
     socketReady = false;
     var old = ws;
     ws = null;
@@ -169,8 +192,27 @@
     socketReady = false;
     ws = sock;
 
+    // A handshake that hangs in CONNECTING (dead Wi-Fi, captive portal) must
+    // not block reconnection forever.
+    clearConnectTimer();
+    connectTimer = window.setTimeout(function () {
+      connectTimer = null;
+      if (ws !== sock || sock.readyState !== WebSocket.CONNECTING) return;
+      ws = null;
+      socketReady = false;
+      try {
+        sock.onopen = null;
+        sock.onmessage = null;
+        sock.onclose = null;
+        sock.onerror = null;
+        sock.close();
+      } catch (_) { /* ignore */ }
+      handleSocketClosed();
+    }, 8000);
+
     sock.onopen = function () {
       if (ws !== sock || !joinRequest) return;
+      clearConnectTimer();
       reconnectDelay = 300;
       var payload = { type: 'join', name: joinRequest.name };
       if (joinRequest.token) payload.token = joinRequest.token;
@@ -190,6 +232,8 @@
 
     sock.onclose = function () {
       if (ws !== sock) return;
+      clearConnectTimer();
+      clearProbeTimer();
       ws = null;
       socketReady = false;
       handleSocketClosed();
@@ -242,6 +286,7 @@
   function handleMessage(msg) {
     if (!msg || typeof msg.type !== 'string') return;
     lastServerMessageAt = Date.now();
+    clearProbeTimer();
 
     if (msg.type === 'pong') {
       return;
@@ -305,6 +350,7 @@
 
   function forceReconnect() {
     if (fatalJoin || !inSession || !joinRequest) return;
+    clearProbeTimer();
     if (ws) {
       try { ws.close(); } catch (_) { /* ignore */ }
       return;
@@ -315,6 +361,40 @@
     }
     reconnectDelay = 300;
     openSocket();
+  }
+
+  /**
+   * Liveness probe used by the heartbeat, on tab focus and when the network
+   * comes back. Instead of dropping a socket just because no frame arrived
+   * for a while (timers are throttled in background tabs, the screen may have
+   * been off), send a ping first and give the pong a few seconds. Only if the
+   * socket stays silent after that fresh probe is it considered dead.
+   * A socket that is already closed is reopened immediately, keeping the
+   * grace period of the game server.
+   */
+  function probeConnection() {
+    if (!inSession || fatalJoin || !joinRequest) return;
+    if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+      if (reconnectTimer) {
+        window.clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      reconnectDelay = 300;
+      openSocket();
+      return;
+    }
+    if (ws.readyState !== WebSocket.OPEN) return; // CONNECTING: guarded by connectTimer
+    var now = Date.now();
+    if (now - lastServerMessageAt > 26000 && !probeTimer) {
+      probeTimer = window.setTimeout(function () {
+        probeTimer = null;
+        if (!inSession || fatalJoin || !socketOpen()) return;
+        if (Date.now() - lastServerMessageAt > 26000) {
+          forceReconnect();
+        }
+      }, 4000);
+    }
+    sendJson({ type: 'ping' });
   }
 
   function showConnBanner(show) {
@@ -408,37 +488,21 @@
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
     if (!inSession || fatalJoin || !joinRequest) return;
-    if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
-      if (reconnectTimer) {
-        window.clearTimeout(reconnectTimer);
-        reconnectTimer = null;
-      }
-      reconnectDelay = 300;
-      openSocket();
-    } else if (ws.readyState === WebSocket.OPEN) {
-      if (Date.now() - lastServerMessageAt > 26000) {
-        forceReconnect();
-      } else {
-        sendJson({ type: 'ping' });
-      }
-    }
+    // Returning to the tab after it was hidden: timers were throttled, so the
+    // clock gap means nothing. Probe the existing socket instead of dropping it.
+    clearProbeTimer();
+    probeConnection();
   });
 
   window.addEventListener('online', function () {
     if (!inSession || fatalJoin || !joinRequest) return;
-    if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
-      if (reconnectTimer) {
-        window.clearTimeout(reconnectTimer);
-        reconnectTimer = null;
-      }
-      reconnectDelay = 300;
-      openSocket();
-    } else if (ws.readyState === WebSocket.OPEN) {
-      sendJson({ type: 'ping' });
-    }
+    clearProbeTimer();
+    probeConnection();
   });
 
   window.addEventListener('pagehide', function () {
+    clearConnectTimer();
+    clearProbeTimer();
     if (ws) {
       try { ws.close(1000); } catch (_) { /* ignore */ }
     }
@@ -447,12 +511,8 @@
   // Application-level heartbeat. The server also sends WebSocket Ping frames,
   // so idle connections in the lobby are kept alive from both sides.
   window.setInterval(function () {
-    if (!inSession || fatalJoin || !socketOpen()) return;
-    if (Date.now() - lastServerMessageAt > 26000) {
-      forceReconnect();
-      return;
-    }
-    sendJson({ type: 'ping' });
+    if (!inSession || fatalJoin) return;
+    probeConnection();
   }, 8000);
 
   // ------------------------------------------------------------- rendering
@@ -538,6 +598,12 @@
     }
     updateTopbar();
     updatePlayerBar();
+
+    if (detailSheet) {
+      var stillResult =
+        !state.paused && (state.phase === 'FINAL' || state.phase === 'ROUND_RESULT');
+      if (!stillResult || detailSheetVersion !== state.version) closePlayerDetails();
+    }
 
     var key = stateKey(state);
     var keyChanged = key !== viewKey;
@@ -728,6 +794,8 @@
   }
 
   function buildHostModeSelect() {
+    var s = state;
+    var totalQuestions = s.config.rounds * s.config.questionsPerRound;
     var view = el('div', 'view host-mode-view');
     var head = el('div', 'section-head');
     append(
@@ -737,17 +805,22 @@
     );
     view.appendChild(head);
     view.appendChild(
-      buildModeButton(null, 'Микс', '3 разные случайные темы · 15 вопросов')
+      buildModeButton(
+        null,
+        'Микс',
+        s.config.rounds + ' разные случайные темы · ' + totalQuestions + ' ' +
+          plural(totalQuestions, 'вопрос', 'вопроса', 'вопросов')
+      )
     );
 
     var list = el('div', 'mode-list');
     themesCatalog.forEach(function (theme) {
-      var count = Number(theme.questionCount) || 0;
       list.appendChild(
         buildModeButton(
           theme.id,
           theme.title,
-          count + ' ' + plural(count, 'вопрос', 'вопроса', 'вопросов') + ' · 3 раунда'
+          s.config.rounds + ' раунда · ' + totalQuestions + ' ' +
+            plural(totalQuestions, 'вопрос', 'вопроса', 'вопросов')
         )
       );
     });
@@ -1054,7 +1127,23 @@
     return view;
   }
 
+  function marksNode(answers, perRound) {
+    var wrap = el('span', 'marks');
+    var list = answers || [];
+    for (var i = 0; i < list.length; i++) {
+      if (i > 0 && perRound > 0 && i % perRound === 0) {
+        wrap.appendChild(el('span', 'marks-gap'));
+      }
+      var m = list[i];
+      var cls = m.correct ? 'ok' : (m.answered ? 'bad' : 'miss');
+      var glyph = m.correct ? '✓' : (m.answered ? '✗' : '–');
+      wrap.appendChild(el('span', 'mark ' + cls, glyph));
+    }
+    return wrap;
+  }
+
   function buildTable(rows, mode) {
+    var s = state;
     var wrap = el('div', 'table table-' + mode);
     var head = el('div', 'table-head');
     if (mode === 'round') {
@@ -1076,12 +1165,24 @@
     }
     wrap.appendChild(head);
 
+    var perRound = mode === 'round' ? s.config.questionsPerRound : 0;
     rows.forEach(function (row) {
       var rowEl = el(
         'div',
         'table-row' + (row.playerId === myId ? ' is-me' : '') + (row.place === 1 ? ' is-first' : '')
       );
-      append(rowEl, el('span', 'place', row.place), el('span', 'name', row.name));
+      var nameCell = el('div', 'name-cell');
+      var nameBtn = el('button', 'name-link', row.name);
+      nameBtn.type = 'button';
+      nameBtn.setAttribute('aria-label', 'Разбор ответов: ' + row.name);
+      nameBtn.addEventListener('click', function () {
+        openPlayerDetails(row.playerId);
+      });
+      nameCell.appendChild(nameBtn);
+      if (row.answers && row.answers.length) {
+        nameCell.appendChild(marksNode(row.answers, perRound));
+      }
+      append(rowEl, el('span', 'place', row.place), nameCell);
       if (mode === 'round') {
         append(
           rowEl,
@@ -1098,6 +1199,140 @@
       wrap.appendChild(rowEl);
     });
     return wrap;
+  }
+
+  function closePlayerDetails() {
+    if (detailSheet && detailSheet.parentNode) {
+      detailSheet.parentNode.removeChild(detailSheet);
+    }
+    detailSheet = null;
+    detailSheetVersion = null;
+  }
+
+  function openPlayerDetails(playerId) {
+    var s = state;
+    if (!s) return;
+    var rows = s.finalResults || s.roundResults || [];
+    var row = null;
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].playerId === playerId) { row = rows[i]; break; }
+    }
+    if (!row) return;
+    var details = s.answerDetails || [];
+    var marks = row.answers || [];
+    closePlayerDetails();
+
+    var overlay = el('div', 'sheet-overlay');
+    overlay.addEventListener('click', function (ev) {
+      if (ev.target === overlay) closePlayerDetails();
+    });
+    var sheet = el('section', 'sheet');
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+
+    var head = el('div', 'sheet-head');
+    var titles = el('div', 'sheet-titles');
+    titles.appendChild(
+      el(
+        'div',
+        'eyebrow',
+        s.phase === 'FINAL' ? 'Разбор ответов' : 'Разбор ответов · раунд ' + (s.roundIndex + 1)
+      )
+    );
+    titles.appendChild(el('h2', 'sheet-name', row.name));
+    titles.appendChild(
+      el(
+        'div',
+        'sheet-summary',
+        row.place + ' место · ' + formatScore(row.score) + '\u00A0' +
+          plural(row.score, 'очко', 'очка', 'очков')
+      )
+    );
+    var closeBtn = el('button', 'sheet-close', '✕');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Закрыть');
+    closeBtn.addEventListener('click', closePlayerDetails);
+    append(head, titles, closeBtn);
+    sheet.appendChild(head);
+
+    var correctCount = 0;
+    var wrongCount = 0;
+    var missedCount = 0;
+    marks.forEach(function (m) {
+      if (m.correct) correctCount++;
+      else if (m.answered) wrongCount++;
+      else missedCount++;
+    });
+    var counts = el('div', 'sheet-counts');
+    append(
+      counts,
+      el('span', 'count-chip ok', '✓ Верно: ' + correctCount),
+      el('span', 'count-chip bad', '✗ Ошибок: ' + wrongCount),
+      el('span', 'count-chip miss', '– Без ответа: ' + missedCount)
+    );
+    sheet.appendChild(counts);
+
+    var body = el('div', 'sheet-body');
+    if (!details.length) {
+      body.appendChild(el('p', 'sheet-empty', 'Нет данных для разбора.'));
+    }
+    details.forEach(function (d, idx) {
+      var mark = marks[idx] || null;
+      var status;
+      var statusCls = 'miss';
+      if (mark && mark.correct) {
+        status = '✓ Верно · +' + formatScore(mark.points);
+        statusCls = 'ok';
+      } else if (mark && mark.answered) {
+        status = '✗ Ошибка · +0';
+        statusCls = 'bad';
+      } else {
+        status = '– Нет ответа';
+      }
+      var card = el('article', 'review review-' + statusCls);
+      var top = el('div', 'review-top');
+      var roundInfo = s.rounds && s.rounds[d.roundIndex] ? s.rounds[d.roundIndex].themeTitle : '';
+      top.appendChild(
+        el(
+          'span',
+          'review-label',
+          'Вопрос ' + (idx + 1) + ' · Раунд ' + (d.roundIndex + 1) +
+            (roundInfo ? ' · ' + roundInfo : '')
+        )
+      );
+      top.appendChild(el('span', 'review-status', status));
+      card.appendChild(top);
+      card.appendChild(el('p', 'review-question', d.text));
+
+      var opts = el('div', 'review-options');
+      d.options.forEach(function (text, optionIndex) {
+        var isCorrect = optionIndex === d.correctIndex;
+        var isChosen = !!(mark && mark.answered && mark.chosenIndex === optionIndex);
+        var cls =
+          'review-option' +
+          (isCorrect ? ' is-correct' : '') +
+          (isChosen && !isCorrect ? ' is-chosen-wrong' : '');
+        if (isCorrect && isChosen) cls += ' is-chosen-correct';
+        var opt = el('div', cls);
+        opt.appendChild(el('span', 'review-letter', LETTERS[optionIndex] || '?'));
+        opt.appendChild(el('span', 'review-option-text', text));
+        var tag = '';
+        if (isCorrect && isChosen) tag = 'ваш ответ · верно';
+        else if (isCorrect) tag = 'правильный ответ';
+        else if (isChosen) tag = 'ваш ответ';
+        if (tag) opt.appendChild(el('span', 'review-tag', tag));
+        opts.appendChild(opt);
+      });
+      card.appendChild(opts);
+      body.appendChild(card);
+    });
+    sheet.appendChild(body);
+
+    overlay.appendChild(sheet);
+    document.body.appendChild(overlay);
+    detailSheet = overlay;
+    detailSheetVersion = s.version;
+    closeBtn.focus();
   }
 
   function buildRoundResult() {
@@ -1219,6 +1454,12 @@
   }
 
   window.setInterval(updateTimer, 100);
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && detailSheet) {
+      closePlayerDetails();
+    }
+  });
 
   // ------------------------------------------------------------- boot
 

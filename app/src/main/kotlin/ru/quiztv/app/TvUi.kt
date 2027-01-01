@@ -48,6 +48,8 @@ object Palette {
     val GREEN_BORDER: Int = Color.parseColor("#5FCB8B")
     val DISABLED: Int = Color.parseColor("#3A4A66")
     val PINK: Int = Color.parseColor("#E8669A")
+    val RED: Int = Color.parseColor("#F0737A")
+    val RED_BG: Int = Color.parseColor("#3A1E2A")
 
     val OPTION_COLORS: IntArray = intArrayOf(
         Color.parseColor("#EBA83C"),

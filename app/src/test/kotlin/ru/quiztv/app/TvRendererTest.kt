@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,6 +13,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import ru.quiztv.core.AnswerMarkDto
+import ru.quiztv.core.AnsweredQuestionDto
 import ru.quiztv.core.GameConfig
 import ru.quiztv.core.GameStateSnapshot
 import ru.quiztv.core.Phase
@@ -52,6 +55,7 @@ class TvRendererTest {
         ThemeOption("general", "Общие знания", 60),
         ThemeOption("music", "Музыка", 100),
         ThemeOption("cinema", "Кино", 100),
+        ThemeOption("games", "Видеоигры", 300),
         ThemeOption("history", "История", 60),
         ThemeOption("science", "Наука и техника", 60),
         ThemeOption("geography", "География", 60)
@@ -94,6 +98,7 @@ class TvRendererTest {
         reveal: RevealDto? = null,
         roundResults: List<StandingDto>? = null,
         finalResults: List<StandingDto>? = null,
+        answerDetails: List<AnsweredQuestionDto>? = null,
         hostPlayerId: String? = players.firstOrNull()?.id
     ): GameStateSnapshot = GameStateSnapshot(
         phase = phase,
@@ -113,7 +118,8 @@ class TvRendererTest {
         connectedCount = players.count { it.connected },
         reveal = reveal,
         roundResults = roundResults,
-        finalResults = finalResults
+        finalResults = finalResults,
+        answerDetails = answerDetails
     )
 
     private fun collectTexts(view: View): List<String> {
@@ -359,6 +365,78 @@ class TvRendererTest {
     }
 
     @Test
+    fun `results rows show answer marks and open per-question breakdown`() {
+        val renderer = rendererWithTheme()
+        val anyaMarks = listOf(
+            AnswerMarkDto(correct = true, answered = true, points = 1500, chosenIndex = 0),
+            AnswerMarkDto(correct = true, answered = true, points = 1300, chosenIndex = 2),
+            AnswerMarkDto(correct = true, answered = true, points = 1200, chosenIndex = 0)
+        )
+        val borisMarks = listOf(
+            AnswerMarkDto(correct = true, answered = true, points = 1400, chosenIndex = 0),
+            AnswerMarkDto(correct = false, answered = true, points = 0, chosenIndex = 1),
+            AnswerMarkDto(correct = false, answered = false, points = 0, chosenIndex = -1)
+        )
+        val details = listOf(
+            AnsweredQuestionDto(0, 0, "Какой город — столица Франции?", listOf("Париж", "Лион", "Марсель", "Ницца"), 0),
+            AnsweredQuestionDto(0, 1, "Сколько планет в Солнечной системе?", listOf("7", "9", "8", "10"), 2),
+            AnsweredQuestionDto(1, 0, "Кто написал «Войну и мир»?", listOf("Толстой", "Достоевский", "Чехов", "Тургенев"), 0)
+        )
+        val rows = listOf(
+            StandingDto(1, "p1", "Аня", 4000, 4000, 3, true, anyaMarks),
+            StandingDto(2, "p2", "Боря", 1400, 1400, 1, true, borisMarks)
+        )
+        renderer.render(
+            snapshot(
+                Phase.FINAL,
+                players = players(2),
+                roundIndex = 1,
+                finalResults = rows,
+                answerDetails = details
+            ),
+            null
+        )
+        layout(renderer)
+        val texts = collectTexts(renderer.rootView)
+        assertTrue("Rows should show coloured ✓/✗/– marks", texts.any { it.contains("✓") && it.contains("✗") && it.contains("–") })
+        assertTrue(texts.any { it.contains("OK на имени игрока") })
+
+        // OK on a player's row opens the per-question breakdown.
+        val anyaRow = collectFocusable(renderer.rootView)
+            .first { it !is Button && collectTexts(it).any { t -> t == "Аня" } }
+        anyaRow.performClick()
+        layout(renderer)
+        val anyaTexts = collectTexts(renderer.rootView)
+        assertTrue(anyaTexts.any { it == "РАЗБОР ОТВЕТОВ" })
+        assertTrue(anyaTexts.any { it == "Аня" })
+        assertTrue(anyaTexts.any { it.contains("Верно: 3") && it.contains("Ошибок: 0") })
+        assertTrue(anyaTexts.any { it == "Какой город — столица Франции?" })
+        assertTrue(anyaTexts.any { it == "Париж" })
+        assertTrue(anyaTexts.any { it == "ваш ответ · верно" })
+        assertTrue(anyaTexts.any { it == "✓ Верно · +1\u00A0500" })
+        assertTrue(button(renderer, "Назад к итогам").isEnabled)
+
+        // Back returns to the results, then another player shows a wrong choice and a miss.
+        assertTrue(renderer.closePlayerDetails())
+        layout(renderer)
+        val borisRow = collectFocusable(renderer.rootView)
+            .first { it !is Button && collectTexts(it).any { t -> t == "Боря" } }
+        borisRow.performClick()
+        layout(renderer)
+        val borisTexts = collectTexts(renderer.rootView)
+        assertTrue(borisTexts.any { it == "✗ Ошибка · +0" })
+        assertTrue(borisTexts.any { it == "– Нет ответа" })
+        assertTrue(borisTexts.any { it == "ваш ответ" })
+        assertTrue(borisTexts.any { it == "правильный ответ" })
+        assertTrue(borisTexts.any { it.contains("Ошибок: 1") && it.contains("Без ответа: 1") })
+
+        assertTrue(renderer.closePlayerDetails())
+        layout(renderer)
+        assertTrue(collectTexts(renderer.rootView).any { it == "ИТОГИ ИГРЫ" })
+        assertFalse(renderer.closePlayerDetails())
+    }
+
+    @Test
     fun `status and error screens render with a retry button`() {
         val renderer = rendererWithTheme()
         renderer.showStatus("Не удалось запустить игру", "Порт занят", "Повторить") {}
@@ -380,11 +458,10 @@ class TvRendererTest {
         assertTrue(texts.any { it.contains("3 разные случайные темы") })
         themes.forEach { theme ->
             assertTrue("Theme tile missing: ${theme.title}", texts.any { it == theme.title })
-            assertTrue(
-                "Theme subtitle missing for ${theme.title}",
-                texts.any { it.contains(theme.questionCount.toString()) && it.contains("3 раунда") }
-            )
         }
+        // The TV card shows the game size, not the size of the whole bank.
+        assertEquals(7, texts.count { it == "3 раунда · 15 вопросов" })
+        assertTrue(texts.none { it.contains("60 вопросов") || it.contains("100 вопросов") || it.contains("112 вопросов") })
         assertTrue(texts.any { it.contains("«Назад» — вернуться в лобби") })
     }
 
@@ -476,20 +553,22 @@ class TvRendererTest {
         val updates = button(renderer, "Обновить до 1.12.34")
         val startBounds = boundsIn(root, start) ?: throw AssertionError("Start button has no bounds")
         val updatesBounds = boundsIn(root, updates) ?: throw AssertionError("Updates button has no bounds")
-        assertTrue("Start is outside the screen: $startBounds (width=${root.width})", startBounds.left >= -0.5f && startBounds.right <= root.width + 0.5f)
-        assertTrue("Updates is outside the screen: $updatesBounds (width=${root.width})", updatesBounds.left >= -0.5f && updatesBounds.right <= root.width + 0.5f)
+        val safeLeft = root.width * 0.06f
+        val safeRight = root.width * 0.94f
+        assertTrue("Start is outside the safe area: $startBounds (width=${root.width})", startBounds.left >= safeLeft && startBounds.right <= safeRight)
+        assertTrue("Updates is outside the safe area: $updatesBounds (width=${root.width})", updatesBounds.left >= safeLeft && updatesBounds.right <= safeRight)
         assertTrue("Buttons overlap: $startBounds / $updatesBounds", startBounds.right <= updatesBounds.left + 0.5f)
         assertTrue("Buttons have zero width", startBounds.width() > 1f && updatesBounds.width() > 1f)
 
         renderer.showModeSelect()
         layout(renderer)
         val cards = collectFocusable(renderer.rootView)
-        assertTrue("Expected mix + 6 theme cards, got ${cards.size}", cards.size >= 7)
+        assertTrue("Expected mix + 7 theme cards, got ${cards.size}", cards.size >= 8)
         cards.forEach { card ->
             val bounds = boundsIn(renderer.rootView, card) ?: throw AssertionError("Card has no bounds")
             assertTrue(
-                "Mode card is horizontally outside the screen: $bounds (width=${renderer.rootView.width})",
-                bounds.left >= -0.5f && bounds.right <= renderer.rootView.width + 0.5f
+                "Mode card is outside the safe area: $bounds (width=${renderer.rootView.width})",
+                bounds.left >= safeLeft && bounds.right <= safeRight
             )
         }
     }

@@ -1,0 +1,710 @@
+[
+  {
+    "number": 1,
+    "symbol": "H",
+    "nameEn": "Hydrogen",
+    "name": "Водород"
+  },
+  {
+    "number": 2,
+    "symbol": "He",
+    "nameEn": "Helium",
+    "name": "Гелий"
+  },
+  {
+    "number": 3,
+    "symbol": "Li",
+    "nameEn": "Lithium",
+    "name": "Литий"
+  },
+  {
+    "number": 4,
+    "symbol": "Be",
+    "nameEn": "Beryllium",
+    "name": "Бериллий"
+  },
+  {
+    "number": 5,
+    "symbol": "B",
+    "nameEn": "Boron",
+    "name": "Бор"
+  },
+  {
+    "number": 6,
+    "symbol": "C",
+    "nameEn": "Carbon",
+    "name": "Углерод"
+  },
+  {
+    "number": 7,
+    "symbol": "N",
+    "nameEn": "Nitrogen",
+    "name": "Азот"
+  },
+  {
+    "number": 8,
+    "symbol": "O",
+    "nameEn": "Oxygen",
+    "name": "Кислород"
+  },
+  {
+    "number": 9,
+    "symbol": "F",
+    "nameEn": "Fluorine",
+    "name": "Фтор"
+  },
+  {
+    "number": 10,
+    "symbol": "Ne",
+    "nameEn": "Neon",
+    "name": "Неон"
+  },
+  {
+    "number": 11,
+    "symbol": "Na",
+    "nameEn": "Sodium",
+    "name": "Натрий"
+  },
+  {
+    "number": 12,
+    "symbol": "Mg",
+    "nameEn": "Magnesium",
+    "name": "Магний"
+  },
+  {
+    "number": 13,
+    "symbol": "Al",
+    "nameEn": "Aluminum",
+    "name": "Алюминий"
+  },
+  {
+    "number": 14,
+    "symbol": "Si",
+    "nameEn": "Silicon",
+    "name": "Кремний"
+  },
+  {
+    "number": 15,
+    "symbol": "P",
+    "nameEn": "Phosphorus",
+    "name": "Фосфор"
+  },
+  {
+    "number": 16,
+    "symbol": "S",
+    "nameEn": "Sulfur",
+    "name": "Сера"
+  },
+  {
+    "number": 17,
+    "symbol": "Cl",
+    "nameEn": "Chlorine",
+    "name": "Хлор"
+  },
+  {
+    "number": 18,
+    "symbol": "Ar",
+    "nameEn": "Argon",
+    "name": "Аргон"
+  },
+  {
+    "number": 19,
+    "symbol": "K",
+    "nameEn": "Potassium",
+    "name": "Калий"
+  },
+  {
+    "number": 20,
+    "symbol": "Ca",
+    "nameEn": "Calcium",
+    "name": "Кальций"
+  },
+  {
+    "number": 21,
+    "symbol": "Sc",
+    "nameEn": "Scandium",
+    "name": "Скандий"
+  },
+  {
+    "number": 22,
+    "symbol": "Ti",
+    "nameEn": "Titanium",
+    "name": "Титан"
+  },
+  {
+    "number": 23,
+    "symbol": "V",
+    "nameEn": "Vanadium",
+    "name": "Ванадий"
+  },
+  {
+    "number": 24,
+    "symbol": "Cr",
+    "nameEn": "Chromium",
+    "name": "Хром"
+  },
+  {
+    "number": 25,
+    "symbol": "Mn",
+    "nameEn": "Manganese",
+    "name": "Марганец"
+  },
+  {
+    "number": 26,
+    "symbol": "Fe",
+    "nameEn": "Iron",
+    "name": "Железо"
+  },
+  {
+    "number": 27,
+    "symbol": "Co",
+    "nameEn": "Cobalt",
+    "name": "Кобальт"
+  },
+  {
+    "number": 28,
+    "symbol": "Ni",
+    "nameEn": "Nickel",
+    "name": "Никель"
+  },
+  {
+    "number": 29,
+    "symbol": "Cu",
+    "nameEn": "Copper",
+    "name": "Медь"
+  },
+  {
+    "number": 30,
+    "symbol": "Zn",
+    "nameEn": "Zinc",
+    "name": "Цинк"
+  },
+  {
+    "number": 31,
+    "symbol": "Ga",
+    "nameEn": "Gallium",
+    "name": "Галлий"
+  },
+  {
+    "number": 32,
+    "symbol": "Ge",
+    "nameEn": "Germanium",
+    "name": "Германий"
+  },
+  {
+    "number": 33,
+    "symbol": "As",
+    "nameEn": "Arsenic",
+    "name": "Мышьяк"
+  },
+  {
+    "number": 34,
+    "symbol": "Se",
+    "nameEn": "Selenium",
+    "name": "Селен"
+  },
+  {
+    "number": 35,
+    "symbol": "Br",
+    "nameEn": "Bromine",
+    "name": "Бром"
+  },
+  {
+    "number": 36,
+    "symbol": "Kr",
+    "nameEn": "Krypton",
+    "name": "Криптон"
+  },
+  {
+    "number": 37,
+    "symbol": "Rb",
+    "nameEn": "Rubidium",
+    "name": "Рубидий"
+  },
+  {
+    "number": 38,
+    "symbol": "Sr",
+    "nameEn": "Strontium",
+    "name": "Стронций"
+  },
+  {
+    "number": 39,
+    "symbol": "Y",
+    "nameEn": "Yttrium",
+    "name": "Иттрий"
+  },
+  {
+    "number": 40,
+    "symbol": "Zr",
+    "nameEn": "Zirconium",
+    "name": "Цирконий"
+  },
+  {
+    "number": 41,
+    "symbol": "Nb",
+    "nameEn": "Niobium",
+    "name": "Ниобий"
+  },
+  {
+    "number": 42,
+    "symbol": "Mo",
+    "nameEn": "Molybdenum",
+    "name": "Молибден"
+  },
+  {
+    "number": 43,
+    "symbol": "Tc",
+    "nameEn": "Technetium",
+    "name": "Технеций"
+  },
+  {
+    "number": 44,
+    "symbol": "Ru",
+    "nameEn": "Ruthenium",
+    "name": "Рутений"
+  },
+  {
+    "number": 45,
+    "symbol": "Rh",
+    "nameEn": "Rhodium",
+    "name": "Родий"
+  },
+  {
+    "number": 46,
+    "symbol": "Pd",
+    "nameEn": "Palladium",
+    "name": "Палладий"
+  },
+  {
+    "number": 47,
+    "symbol": "Ag",
+    "nameEn": "Silver",
+    "name": "Серебро"
+  },
+  {
+    "number": 48,
+    "symbol": "Cd",
+    "nameEn": "Cadmium",
+    "name": "Кадмий"
+  },
+  {
+    "number": 49,
+    "symbol": "In",
+    "nameEn": "Indium",
+    "name": "Индий"
+  },
+  {
+    "number": 50,
+    "symbol": "Sn",
+    "nameEn": "Tin",
+    "name": "Олово"
+  },
+  {
+    "number": 51,
+    "symbol": "Sb",
+    "nameEn": "Antimony",
+    "name": "Сурьма"
+  },
+  {
+    "number": 52,
+    "symbol": "Te",
+    "nameEn": "Tellurium",
+    "name": "Теллур"
+  },
+  {
+    "number": 53,
+    "symbol": "I",
+    "nameEn": "Iodine",
+    "name": "Йод"
+  },
+  {
+    "number": 54,
+    "symbol": "Xe",
+    "nameEn": "Xenon",
+    "name": "Ксенон"
+  },
+  {
+    "number": 55,
+    "symbol": "Cs",
+    "nameEn": "Cesium",
+    "name": "Цезий"
+  },
+  {
+    "number": 56,
+    "symbol": "Ba",
+    "nameEn": "Barium",
+    "name": "Барий"
+  },
+  {
+    "number": 57,
+    "symbol": "La",
+    "nameEn": "Lanthanum",
+    "name": "Лантан"
+  },
+  {
+    "number": 58,
+    "symbol": "Ce",
+    "nameEn": "Cerium",
+    "name": "Церий"
+  },
+  {
+    "number": 59,
+    "symbol": "Pr",
+    "nameEn": "Praseodymium",
+    "name": "Празеодим"
+  },
+  {
+    "number": 60,
+    "symbol": "Nd",
+    "nameEn": "Neodymium",
+    "name": "Неодим"
+  },
+  {
+    "number": 61,
+    "symbol": "Pm",
+    "nameEn": "Promethium",
+    "name": "Прометий"
+  },
+  {
+    "number": 62,
+    "symbol": "Sm",
+    "nameEn": "Samarium",
+    "name": "Самарий"
+  },
+  {
+    "number": 63,
+    "symbol": "Eu",
+    "nameEn": "Europium",
+    "name": "Европий"
+  },
+  {
+    "number": 64,
+    "symbol": "Gd",
+    "nameEn": "Gadolinium",
+    "name": "Гадолиний"
+  },
+  {
+    "number": 65,
+    "symbol": "Tb",
+    "nameEn": "Terbium",
+    "name": "Тербий"
+  },
+  {
+    "number": 66,
+    "symbol": "Dy",
+    "nameEn": "Dysprosium",
+    "name": "Диспрозий"
+  },
+  {
+    "number": 67,
+    "symbol": "Ho",
+    "nameEn": "Holmium",
+    "name": "Гольмий"
+  },
+  {
+    "number": 68,
+    "symbol": "Er",
+    "nameEn": "Erbium",
+    "name": "Эрбий"
+  },
+  {
+    "number": 69,
+    "symbol": "Tm",
+    "nameEn": "Thulium",
+    "name": "Тулий"
+  },
+  {
+    "number": 70,
+    "symbol": "Yb",
+    "nameEn": "Ytterbium",
+    "name": "Иттербий"
+  },
+  {
+    "number": 71,
+    "symbol": "Lu",
+    "nameEn": "Lutetium",
+    "name": "Лютеций"
+  },
+  {
+    "number": 72,
+    "symbol": "Hf",
+    "nameEn": "Hafnium",
+    "name": "Гафний"
+  },
+  {
+    "number": 73,
+    "symbol": "Ta",
+    "nameEn": "Tantalum",
+    "name": "Тантал"
+  },
+  {
+    "number": 74,
+    "symbol": "W",
+    "nameEn": "Tungsten",
+    "name": "Вольфрам"
+  },
+  {
+    "number": 75,
+    "symbol": "Re",
+    "nameEn": "Rhenium",
+    "name": "Рений"
+  },
+  {
+    "number": 76,
+    "symbol": "Os",
+    "nameEn": "Osmium",
+    "name": "Осмий"
+  },
+  {
+    "number": 77,
+    "symbol": "Ir",
+    "nameEn": "Iridium",
+    "name": "Иридий"
+  },
+  {
+    "number": 78,
+    "symbol": "Pt",
+    "nameEn": "Platinum",
+    "name": "Платина"
+  },
+  {
+    "number": 79,
+    "symbol": "Au",
+    "nameEn": "Gold",
+    "name": "Золото"
+  },
+  {
+    "number": 80,
+    "symbol": "Hg",
+    "nameEn": "Mercury",
+    "name": "Ртуть"
+  },
+  {
+    "number": 81,
+    "symbol": "Tl",
+    "nameEn": "Thallium",
+    "name": "Таллий"
+  },
+  {
+    "number": 82,
+    "symbol": "Pb",
+    "nameEn": "Lead",
+    "name": "Свинец"
+  },
+  {
+    "number": 83,
+    "symbol": "Bi",
+    "nameEn": "Bismuth",
+    "name": "Висмут"
+  },
+  {
+    "number": 84,
+    "symbol": "Po",
+    "nameEn": "Polonium",
+    "name": "Полоний"
+  },
+  {
+    "number": 85,
+    "symbol": "At",
+    "nameEn": "Astatine",
+    "name": "Астат"
+  },
+  {
+    "number": 86,
+    "symbol": "Rn",
+    "nameEn": "Radon",
+    "name": "Радон"
+  },
+  {
+    "number": 87,
+    "symbol": "Fr",
+    "nameEn": "Francium",
+    "name": "Франций"
+  },
+  {
+    "number": 88,
+    "symbol": "Ra",
+    "nameEn": "Radium",
+    "name": "Радий"
+  },
+  {
+    "number": 89,
+    "symbol": "Ac",
+    "nameEn": "Actinium",
+    "name": "Актиний"
+  },
+  {
+    "number": 90,
+    "symbol": "Th",
+    "nameEn": "Thorium",
+    "name": "Торий"
+  },
+  {
+    "number": 91,
+    "symbol": "Pa",
+    "nameEn": "Protactinium",
+    "name": "Протактиний"
+  },
+  {
+    "number": 92,
+    "symbol": "U",
+    "nameEn": "Uranium",
+    "name": "Уран"
+  },
+  {
+    "number": 93,
+    "symbol": "Np",
+    "nameEn": "Neptunium",
+    "name": "Нептуний"
+  },
+  {
+    "number": 94,
+    "symbol": "Pu",
+    "nameEn": "Plutonium",
+    "name": "Плутоний"
+  },
+  {
+    "number": 95,
+    "symbol": "Am",
+    "nameEn": "Americium",
+    "name": "Америций"
+  },
+  {
+    "number": 96,
+    "symbol": "Cm",
+    "nameEn": "Curium",
+    "name": "Кюрий"
+  },
+  {
+    "number": 97,
+    "symbol": "Bk",
+    "nameEn": "Berkelium",
+    "name": "Берклий"
+  },
+  {
+    "number": 98,
+    "symbol": "Cf",
+    "nameEn": "Californium",
+    "name": "Калифорний"
+  },
+  {
+    "number": 99,
+    "symbol": "Es",
+    "nameEn": "Einsteinium",
+    "name": "Эйнштейний"
+  },
+  {
+    "number": 100,
+    "symbol": "Fm",
+    "nameEn": "Fermium",
+    "name": "Фермий"
+  },
+  {
+    "number": 101,
+    "symbol": "Md",
+    "nameEn": "Mendelevium",
+    "name": "Менделевий"
+  },
+  {
+    "number": 102,
+    "symbol": "No",
+    "nameEn": "Nobelium",
+    "name": "Нобелий"
+  },
+  {
+    "number": 103,
+    "symbol": "Lr",
+    "nameEn": "Lawrencium",
+    "name": "Лоуренсий"
+  },
+  {
+    "number": 104,
+    "symbol": "Rf",
+    "nameEn": "Rutherfordium",
+    "name": "Резерфордий"
+  },
+  {
+    "number": 105,
+    "symbol": "Db",
+    "nameEn": "Dubnium",
+    "name": "Дубний"
+  },
+  {
+    "number": 106,
+    "symbol": "Sg",
+    "nameEn": "Seaborgium",
+    "name": "Сиборгий"
+  },
+  {
+    "number": 107,
+    "symbol": "Bh",
+    "nameEn": "Bohrium",
+    "name": "Борий"
+  },
+  {
+    "number": 108,
+    "symbol": "Hs",
+    "nameEn": "Hassium",
+    "name": "Хассий"
+  },
+  {
+    "number": 109,
+    "symbol": "Mt",
+    "nameEn": "Meitnerium",
+    "name": "Мейтнерий"
+  },
+  {
+    "number": 110,
+    "symbol": "Ds",
+    "nameEn": "Darmstadtium",
+    "name": "Дармштадтий"
+  },
+  {
+    "number": 111,
+    "symbol": "Rg",
+    "nameEn": "Roentgenium",
+    "name": "Рентгений"
+  },
+  {
+    "number": 112,
+    "symbol": "Cn",
+    "nameEn": "Copernicium",
+    "name": "Коперниций"
+  },
+  {
+    "number": 113,
+    "symbol": "Nh",
+    "nameEn": "Nihonium",
+    "name": "Нихоний"
+  },
+  {
+    "number": 114,
+    "symbol": "Fl",
+    "nameEn": "Flerovium",
+    "name": "Флеровий"
+  },
+  {
+    "number": 115,
+    "symbol": "Mc",
+    "nameEn": "Moscovium",
+    "name": "Московий"
+  },
+  {
+    "number": 116,
+    "symbol": "Lv",
+    "nameEn": "Livermorium",
+    "name": "Ливерморий"
+  },
+  {
+    "number": 117,
+    "symbol": "Ts",
+    "nameEn": "Tennessine",
+    "name": "Теннессин"
+  },
+  {
+    "number": 118,
+    "symbol": "Og",
+    "nameEn": "Oganesson",
+    "name": "Оганесон"
+  }
+]

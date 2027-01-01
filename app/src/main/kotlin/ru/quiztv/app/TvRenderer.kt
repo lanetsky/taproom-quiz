@@ -5,8 +5,14 @@ import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.Typeface
+import android.graphics.drawable.StateListDrawable
 import android.os.SystemClock
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.TextUtils
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -17,6 +23,8 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
+import ru.quiztv.core.AnswerMarkDto
+import ru.quiztv.core.AnsweredQuestionDto
 import ru.quiztv.core.GameMode
 import ru.quiztv.core.GameStateSnapshot
 import ru.quiztv.core.Phase
@@ -78,14 +86,52 @@ class TvRenderer(
     private var qrCacheBitmap: Bitmap? = null
     private var themes: List<ThemeOption> = emptyList()
 
+    // "Player answers" screen opened by pressing OK on a name in the results.
+    private var detailsOpen: Boolean = false
+    private var detailsBaseKey: String? = null
+    private var lastState: GameStateSnapshot? = null
+    private var lastJoinUrl: String? = null
+    private var lastUpdateLabel: String? = null
+
     val rootView: View get() = root
+
+    // Android TV overscan: keep all content inside ~93.5% of the screen width
+    // and ~95% of the height, independent of display density. This protects
+    // buttons and labels from being cropped on TVs with hidden screen edges.
+    private fun safeSide(): Int {
+        val width = context.resources.displayMetrics.widthPixels
+        return maxOf(context.dp(36), (width * 0.065f).toInt())
+    }
+
+    private fun safeTop(): Int {
+        val height = context.resources.displayMetrics.heightPixels
+        return maxOf(context.dp(18), (height * 0.05f).toInt())
+    }
+
+    private fun safeBottom(): Int {
+        val height = context.resources.displayMetrics.heightPixels
+        return maxOf(context.dp(14), (height * 0.045f).toInt())
+    }
 
     fun setThemes(options: List<ThemeOption>) {
         themes = options
     }
 
     fun render(state: GameStateSnapshot, joinUrl: String?, updateLabel: String? = null) {
+        lastState = state
+        lastJoinUrl = joinUrl
+        lastUpdateLabel = updateLabel
         val key = keyFor(state, joinUrl, updateLabel)
+        if (detailsOpen) {
+            // The breakdown sheet is static; close it when the game moves on.
+            if (key != detailsBaseKey) {
+                detailsOpen = false
+                detailsBaseKey = null
+                lastKey = null
+            } else {
+                return
+            }
+        }
         if (key != lastKey) {
             lastKey = key
             clearDynamicRefs()
@@ -105,11 +151,38 @@ class TvRenderer(
 
     /** Local TV-only screen: choose "Mix" or one theme for the whole game. */
     fun showModeSelect() {
+        detailsOpen = false
+        detailsBaseKey = null
         val key = "MODE_SELECT:${themes.joinToString(",") { it.id }}"
         if (key == lastKey) return
         lastKey = key
         clearDynamicRefs()
         replaceScreen(buildModeSelect(), key)
+    }
+
+    /** Opens the per-question answer breakdown for one player (TV results). */
+    fun showPlayerDetails(state: GameStateSnapshot, playerId: String) {
+        val details = state.answerDetails ?: return
+        val standing = (state.finalResults ?: state.roundResults).orEmpty()
+            .firstOrNull { it.playerId == playerId } ?: return
+        val key = "DETAILS:${state.version}:$playerId"
+        if (detailsOpen && lastKey == key) return
+        detailsOpen = true
+        detailsBaseKey = keyFor(state, lastJoinUrl, lastUpdateLabel)
+        lastKey = key
+        clearDynamicRefs()
+        replaceScreen(buildPlayerDetails(state, standing, details), key)
+    }
+
+    /** Closes the breakdown sheet, if open; returns true when it was handled. */
+    fun closePlayerDetails(): Boolean {
+        if (!detailsOpen) return false
+        detailsOpen = false
+        detailsBaseKey = null
+        lastKey = null
+        val state = lastState
+        if (state != null) render(state, lastJoinUrl, lastUpdateLabel)
+        return true
     }
 
     /** Called by the activity roughly every 100 ms. */
@@ -195,7 +268,7 @@ class TvRenderer(
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(context.dp(80), context.dp(40), context.dp(80), context.dp(40))
+            setPadding(maxOf(safeSide(), context.dp(36)), safeTop(), maxOf(safeSide(), context.dp(36)), safeBottom())
         }
         column.addView(
             context.makeText(title, 38f, Palette.TEXT, bold = true, gravity = Gravity.CENTER)
@@ -223,13 +296,13 @@ class TvRenderer(
 
     private fun buildModeSelect(): BuiltScreen {
         val metrics = context.resources.displayMetrics
-        val widthDp = metrics.widthPixels / metrics.density
-        val compact = widthDp < 780f
+        val side = safeSide()
+        val contentWidthDp = (metrics.widthPixels - side * 2) / metrics.density
+        val compact = contentWidthDp < 760f
         val columns = if (compact) 2 else 3
-        val side = context.dp(if (compact) 22 else 36)
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(side, context.dp(if (compact) 14 else 20), side, context.dp(if (compact) 10 else 16))
+            setPadding(side, maxOf(safeTop(), context.dp(if (compact) 10 else 14)), side, safeBottom())
         }
 
         val titleRow = LinearLayout(context).apply {
@@ -311,11 +384,10 @@ class TvRenderer(
                     val vertical = context.dp(4)
                     lp.setMargins(horizontal, vertical, horizontal, vertical)
                     if (theme != null) {
-                        val count = theme.questionCount
                         val card = TvSelectableCard(
                             context,
                             theme.title,
-                            "$count ${plural(count, "вопрос", "вопроса", "вопросов")} · 3 раунда"
+                            "3 раунда · 15 вопросов"
                         ) { callbacks.onSelectMode(GameMode.SingleTheme(theme.id)) }
                         row.addView(card, lp)
                     } else {
@@ -352,7 +424,7 @@ class TvRenderer(
         val outer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(context.dp(48), context.dp(32), context.dp(48), context.dp(32))
+            setPadding(maxOf(safeSide(), context.dp(32)), safeTop(), maxOf(safeSide(), context.dp(32)), safeBottom())
         }
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -450,7 +522,7 @@ class TvRenderer(
 
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(context.dp(36), context.dp(22), context.dp(36), context.dp(18))
+            setPadding(maxOf(safeSide(), context.dp(36)), safeTop(), maxOf(safeSide(), context.dp(36)), safeBottom())
         }
 
         val brandText = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -715,7 +787,7 @@ class TvRenderer(
         val outer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(context.dp(40), context.dp(28), context.dp(40), context.dp(26))
+            setPadding(maxOf(safeSide(), context.dp(32)), safeTop(), maxOf(safeSide(), context.dp(32)), safeBottom())
         }
         outer.addView(View(context), LinearLayout.LayoutParams(1, 0, 0.7f))
 
@@ -833,7 +905,7 @@ class TvRenderer(
             )
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(context.dp(36), context.dp(22), context.dp(36), context.dp(18))
+            setPadding(maxOf(safeSide(), context.dp(32)), maxOf(safeTop(), context.dp(16)), maxOf(safeSide(), context.dp(32)), safeBottom())
         }
 
         val header = LinearLayout(context).apply {
@@ -990,7 +1062,7 @@ class TvRenderer(
     private fun buildRoundResult(state: GameStateSnapshot): BuiltScreen {
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(context.dp(36), context.dp(20), context.dp(36), context.dp(18))
+            setPadding(maxOf(safeSide(), context.dp(32)), maxOf(safeTop(), context.dp(14)), maxOf(safeSide(), context.dp(32)), safeBottom())
         }
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1019,12 +1091,26 @@ class TvRenderer(
             isFillViewport = false
         }
         scroll.addView(
-            buildStandingsBlock(rows, showRoundColumn = true),
+            buildStandingsBlock(
+                rows = rows,
+                showRoundColumn = true,
+                questionsPerRound = state.config.questionsPerRound,
+                onPlayerClick = { standing -> showPlayerDetails(state, standing.playerId) }
+            ),
             FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
         )
         column.addView(
             scroll,
             LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = context.dp(10) }
+        )
+        column.addView(
+            context.makeText(
+                "OK на имени игрока — разбор ответов",
+                14f,
+                Palette.MUTED,
+                gravity = Gravity.CENTER
+            ),
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(6) }
         )
 
         val isLastRound = state.roundIndex + 1 >= state.config.rounds
@@ -1051,7 +1137,7 @@ class TvRenderer(
     private fun buildFinal(state: GameStateSnapshot): BuiltScreen {
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(context.dp(36), context.dp(20), context.dp(36), context.dp(18))
+            setPadding(maxOf(safeSide(), context.dp(32)), maxOf(safeTop(), context.dp(14)), maxOf(safeSide(), context.dp(32)), safeBottom())
         }
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1173,63 +1259,341 @@ class TvRenderer(
             isFillViewport = false
         }
         scroll.addView(
-            buildStandingsBlock(results, showRoundColumn = false),
+            buildStandingsBlock(
+                rows = results,
+                showRoundColumn = false,
+                questionsPerRound = state.config.questionsPerRound,
+                onPlayerClick = { standing -> showPlayerDetails(state, standing.playerId) }
+            ),
             FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
         )
         rightCard.addView(
             scroll,
             LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = context.dp(6) }
         )
+        rightCard.addView(
+            context.makeText(
+                "OK на имени игрока — разбор ответов",
+                13f,
+                Palette.MUTED,
+                gravity = Gravity.CENTER
+            ),
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(4) }
+        )
 
         return BuiltScreen(column, againButton)
     }
 
+    // ------------------------------------------------------- player breakdown
+
+    /**
+     * Full-screen breakdown for one player: every question of the round (or
+     * of the whole game on the final screen) with all answer options, marking
+     * the player's choice and the correct option. Shown when OK is pressed on
+     * a player's name in the results table; D-pad Up/Down scrolls the cards.
+     */
+    private fun buildPlayerDetails(
+        state: GameStateSnapshot,
+        standing: StandingDto,
+        details: List<AnsweredQuestionDto>
+    ): BuiltScreen {
+        val column = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                maxOf(safeSide(), context.dp(32)),
+                maxOf(safeTop(), context.dp(12)),
+                maxOf(safeSide(), context.dp(32)),
+                safeBottom()
+            )
+        }
+        val marks = standing.answers.orEmpty()
+        val correctCount = marks.count { it.correct }
+        val answeredWrong = marks.count { it.answered && !it.correct }
+        val missedCount = marks.count { !it.answered }
+
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val titleCol = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        titleCol.addView(
+            context.makeText(
+                if (state.phase == Phase.FINAL) "РАЗБОР ОТВЕТОВ" else "РАЗБОР ОТВЕТОВ · РАУНД ${state.roundIndex + 1}",
+                16f,
+                Palette.ACCENT,
+                bold = true,
+                letterSpacing = 0.08f
+            )
+        )
+        val nameView = context.makeText(standing.name, 28f, Palette.TEXT, bold = true)
+        nameView.maxLines = 1
+        nameView.ellipsize = TextUtils.TruncateAt.END
+        nameView.setAutoSizeTextTypeUniformWithConfiguration(16, 28, 1, TypedValue.COMPLEX_UNIT_SP)
+        titleCol.addView(nameView, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        header.addView(titleCol, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+
+        val summary = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.END
+        }
+        summary.addView(
+            context.makeText(
+                "${standing.place} место · ${formatScore(standing.score)} ${plural(standing.score, "очко", "очка", "очков")}",
+                17f,
+                Palette.ACCENT,
+                bold = true,
+                gravity = Gravity.END
+            )
+        )
+        summary.addView(
+            context.makeText(
+                "Верно: $correctCount · Ошибок: $answeredWrong · Без ответа: $missedCount",
+                14f,
+                Palette.MUTED,
+                gravity = Gravity.END
+            ),
+            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = context.dp(2) }
+        )
+        header.addView(summary, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = context.dp(12) })
+        column.addView(header, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+
+        val legend = SpannableStringBuilder()
+        legend.appendColored("✓ верно", Palette.GREEN_TEXT, bold = true)
+        legend.append("   ")
+        legend.appendColored("✗ ошибка", Palette.RED, bold = true)
+        legend.append("   ")
+        legend.appendColored("– нет ответа", Palette.MUTED, bold = true)
+        legend.append("   ·   правильный ответ подсвечен зелёным")
+        val legendView = context.makeText(legend, 13f, Palette.MUTED)
+        column.addView(
+            legendView,
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(6) }
+        )
+
+        val scroll = ScrollView(context).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isFillViewport = false
+        }
+        val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        var firstCard: View? = null
+        details.forEachIndexed { index, question ->
+            val card = buildAnswerDetailCard(state, index, question, marks.getOrNull(index))
+            if (firstCard == null) firstCard = card
+            list.addView(
+                card,
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                    topMargin = context.dp(if (index == 0) 0 else 8)
+                }
+            )
+        }
+        scroll.addView(list, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        column.addView(
+            scroll,
+            LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = context.dp(8) }
+        )
+
+        val backButton = TvButton(context, "Назад к итогам", style = TvButtonStyle.SECONDARY, compact = true) {
+            closePlayerDetails()
+        }
+        column.addView(
+            backButton,
+            LinearLayout.LayoutParams(WRAP_CONTENT, context.dp(44)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = context.dp(8)
+            }
+        )
+        return BuiltScreen(column, firstCard ?: backButton)
+    }
+
+    private fun buildAnswerDetailCard(
+        state: GameStateSnapshot,
+        index: Int,
+        question: AnsweredQuestionDto,
+        mark: AnswerMarkDto?
+    ): View {
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            isFocusable = true
+            isFocusableInTouchMode = true
+            isClickable = true
+            setPadding(context.dp(14), context.dp(10), context.dp(14), context.dp(10))
+            background = StateListDrawable().apply {
+                addState(
+                    intArrayOf(android.R.attr.state_focused),
+                    context.roundedBackground(Palette.CARD_2, 14f, Palette.ACCENT, 2f)
+                )
+                addState(
+                    intArrayOf(),
+                    context.roundedBackground(Palette.CARD, 14f, Palette.BORDER, 1f)
+                )
+            }
+        }
+        val theme = state.rounds.getOrNull(question.roundIndex)?.themeTitle
+        val top = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val label = buildString {
+            append("Вопрос ${index + 1}")
+            append(" · Раунд ${question.roundIndex + 1}")
+            if (!theme.isNullOrBlank()) append(" · $theme")
+        }
+        top.addView(
+            context.makeText(label, 13f, Palette.MUTED, bold = true, letterSpacing = 0.04f),
+            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+        )
+        val statusText: String
+        val statusColor: Int
+        when {
+            mark == null -> { statusText = ""; statusColor = Palette.MUTED }
+            mark.correct -> { statusText = "✓ Верно · +${formatScore(mark.points)}"; statusColor = Palette.GREEN_TEXT }
+            mark.answered -> { statusText = "✗ Ошибка · +0"; statusColor = Palette.RED }
+            else -> { statusText = "– Нет ответа"; statusColor = Palette.MUTED }
+        }
+        top.addView(
+            context.makeText(statusText, 15f, statusColor, bold = true, gravity = Gravity.END),
+            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = context.dp(8) }
+        )
+        card.addView(top, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+
+        val questionView = context.makeText(question.text, 17f, Palette.TEXT, bold = true)
+        questionView.setLineSpacing(0f, 1.1f)
+        card.addView(
+            questionView,
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(4) }
+        )
+
+        val chosen = if (mark?.answered == true) mark.chosenIndex else -1
+        question.options.forEachIndexed { optionIndex, optionText ->
+            val isCorrect = optionIndex == question.correctIndex
+            val isChosen = optionIndex == chosen
+            val rowBg: Int
+            val rowStroke: Int
+            val textColor: Int
+            val tag: String
+            when {
+                isCorrect && isChosen -> {
+                    rowBg = Palette.GREEN_BG; rowStroke = Palette.GREEN_BORDER; textColor = Palette.GREEN_TEXT
+                    tag = "ваш ответ · верно"
+                }
+                isCorrect -> {
+                    rowBg = Palette.GREEN_BG; rowStroke = Palette.GREEN; textColor = Palette.GREEN_TEXT
+                    tag = "правильный ответ"
+                }
+                isChosen -> {
+                    rowBg = Palette.RED_BG; rowStroke = Palette.RED; textColor = Palette.RED
+                    tag = "ваш ответ"
+                }
+                else -> {
+                    rowBg = Palette.CARD_3; rowStroke = Palette.BORDER; textColor = Palette.SECONDARY
+                    tag = ""
+                }
+            }
+            val optionRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = context.roundedBackground(rowBg, 8f, rowStroke, 1f)
+                setPadding(context.dp(8), context.dp(4), context.dp(8), context.dp(4))
+            }
+            val letter = Palette.OPTION_LETTERS.getOrElse(optionIndex) { "?" }
+            optionRow.addView(
+                context.makeText(letter, 13f, textColor, bold = true, gravity = Gravity.CENTER),
+                LinearLayout.LayoutParams(context.dp(18), WRAP_CONTENT)
+            )
+            val optionView = context.makeText(optionText, 15f, textColor, weight = if (isCorrect || isChosen) 650 else 450)
+            optionView.maxLines = 2
+            optionView.ellipsize = TextUtils.TruncateAt.END
+            optionRow.addView(
+                optionView,
+                LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = context.dp(6) }
+            )
+            if (tag.isNotEmpty()) {
+                optionRow.addView(
+                    context.makeText(tag, 11f, textColor, bold = true, gravity = Gravity.END),
+                    LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = context.dp(8) }
+                )
+            }
+            card.addView(
+                optionRow,
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(3) }
+            )
+        }
+        return card
+    }
+
+    private fun SpannableStringBuilder.appendColored(
+        text: String,
+        color: Int,
+        bold: Boolean = false
+    ): SpannableStringBuilder {
+        val start = length
+        append(text)
+        setSpan(ForegroundColorSpan(color), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        if (bold) setSpan(StyleSpan(Typeface.BOLD), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return this
+    }
+
     // ----------------------------------------------------------------- tables
 
-    private fun buildStandingsBlock(rows: List<StandingDto>, showRoundColumn: Boolean): View {
+    private fun buildStandingsBlock(
+        rows: List<StandingDto>,
+        showRoundColumn: Boolean,
+        questionsPerRound: Int,
+        onPlayerClick: ((StandingDto) -> Unit)? = null
+    ): View {
         val block = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val compact = rows.size >= 10
-        val textSp = if (compact) 18f else 20f
-        val vPad = context.dp(if (compact) 2 else 4)
+        val textSp = if (compact) 17f else 19f
+        val marksSp = if (compact) 13f else 16f
+        val vPad = context.dp(if (compact) 3 else 5)
+        val totalQuestions = if (showRoundColumn) questionsPerRound else rows.firstOrNull()?.answers?.size ?: 0
 
         val columns: List<TableColumn>
         val headerValues: List<String>
         if (showRoundColumn) {
             columns = listOf(
-                TableColumn(0.65f, Gravity.CENTER),
-                TableColumn(3.05f, Gravity.START, ellipsize = true, bold = true, isName = true),
-                TableColumn(1.25f, Gravity.END),
-                TableColumn(1.35f, Gravity.END, bold = true),
-                TableColumn(1.1f, Gravity.END)
+                TableColumn(0.45f, Gravity.CENTER),
+                TableColumn(2.55f, Gravity.START, ellipsize = true, bold = true, isName = true),
+                TableColumn(1.55f, Gravity.START),
+                TableColumn(1.05f, Gravity.END),
+                TableColumn(1.2f, Gravity.END, bold = true),
+                TableColumn(0.9f, Gravity.END)
             )
-            headerValues = listOf("№", "Игрок", "Раунд", "Всего", "Верных")
+            headerValues = listOf("№", "Игрок", "Ответы", "Раунд", "Всего", "Верных")
         } else {
             columns = listOf(
-                TableColumn(0.7f, Gravity.CENTER),
-                TableColumn(3.35f, Gravity.START, ellipsize = true, bold = true, isName = true),
-                TableColumn(1.55f, Gravity.END, bold = true),
-                TableColumn(1.25f, Gravity.END)
+                TableColumn(0.4f, Gravity.CENTER),
+                TableColumn(2.15f, Gravity.START, ellipsize = true, bold = true, isName = true),
+                TableColumn(1.1f, Gravity.END, bold = true),
+                TableColumn(1.95f, Gravity.START)
             )
-            headerValues = listOf("№", "Игрок", "Очки", "Верных")
+            headerValues = listOf("№", "Игрок", "Очки", "Ответы")
         }
 
         block.addView(
             buildTableRow(
                 values = headerValues,
                 columns = columns,
-                fontSizeSp = 14f,
+                fontSizeSp = 13f,
                 verticalPaddingPx = context.dp(4),
-                background = null,
+                rowBackground = null,
                 defaultColor = Palette.MUTED,
                 overrideColors = null
             )
         )
 
         rows.forEachIndexed { index, standing ->
-            val values = if (showRoundColumn) {
+            val marks = formatAnswerMarks(
+                marks = standing.answers,
+                total = totalQuestions,
+                perRound = if (showRoundColumn) questionsPerRound else 0
+            )
+            val values: List<CharSequence> = if (showRoundColumn) {
                 listOf(
                     standing.place.toString(),
                     standing.name,
+                    marks,
                     formatScore(standing.roundScore),
                     formatScore(standing.score),
                     standing.correctCount.toString()
@@ -1239,13 +1603,13 @@ class TvRenderer(
                     standing.place.toString(),
                     standing.name,
                     formatScore(standing.score),
-                    standing.correctCount.toString()
+                    marks
                 )
             }
             val colors = MutableList(values.size) { Palette.TEXT }
             colors[0] = if (standing.place == 1) Palette.ACCENT else Palette.MUTED
             if (showRoundColumn) {
-                colors[3] = Palette.ACCENT
+                colors[4] = Palette.ACCENT
             } else {
                 colors[2] = Palette.ACCENT
             }
@@ -1253,15 +1617,19 @@ class TvRenderer(
                 if (index % 2 == 0) Palette.CARD_2 else Color.parseColor("#14243F"),
                 10f
             )
+            val sizes = MutableList(values.size) { textSp }
+            sizes[if (showRoundColumn) 2 else 3] = marksSp
             block.addView(
                 buildTableRow(
                     values = values,
                     columns = columns,
                     fontSizeSp = textSp,
                     verticalPaddingPx = vPad,
-                    background = rowBackground,
+                    rowBackground = rowBackground,
                     defaultColor = Palette.TEXT,
-                    overrideColors = colors
+                    overrideColors = colors,
+                    onClick = onPlayerClick?.let { click -> { click(standing) } },
+                    cellFontSizes = sizes
                 ),
                 LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
                     topMargin = context.dp(2)
@@ -1271,26 +1639,81 @@ class TvRenderer(
         return block
     }
 
+    /** Coloured ✓ / ✗ / – marks for every question of a player. */
+    private fun formatAnswerMarks(
+        marks: List<AnswerMarkDto>?,
+        total: Int,
+        perRound: Int
+    ): CharSequence {
+        val list = marks ?: List(total.coerceAtLeast(0)) {
+            AnswerMarkDto(correct = false, answered = false)
+        }
+        if (list.isEmpty()) return ""
+        val sb = SpannableStringBuilder()
+        list.forEachIndexed { index, mark ->
+            if (index > 0) {
+                sb.append(if (perRound > 0 && index % perRound == 0) "  " else " ")
+            }
+            val glyph = when {
+                mark.correct -> "✓"
+                mark.answered -> "✗"
+                else -> "–"
+            }
+            val start = sb.length
+            sb.append(glyph)
+            val color = when {
+                mark.correct -> Palette.GREEN_TEXT
+                mark.answered -> Palette.RED
+                else -> Palette.MUTED
+            }
+            sb.setSpan(ForegroundColorSpan(color), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sb.setSpan(StyleSpan(Typeface.BOLD), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return sb
+    }
+
     private fun buildTableRow(
-        values: List<String>,
+        values: List<CharSequence>,
         columns: List<TableColumn>,
         fontSizeSp: Float,
         verticalPaddingPx: Int,
-        background: android.graphics.drawable.GradientDrawable?,
+        rowBackground: android.graphics.drawable.GradientDrawable?,
         defaultColor: Int,
-        overrideColors: List<Int>?
+        overrideColors: List<Int>?,
+        onClick: (() -> Unit)? = null,
+        cellFontSizes: List<Float>? = null
     ): LinearLayout {
+        val defaultRowBackground: android.graphics.drawable.Drawable =
+            rowBackground ?: context.roundedBackground(Palette.CARD_2, 10f)
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            if (background != null) setBackground(background)
             setPadding(context.dp(10), verticalPaddingPx, context.dp(10), verticalPaddingPx)
+            if (onClick != null) {
+                isFocusable = true
+                isFocusableInTouchMode = true
+                isClickable = true
+                background = StateListDrawable().apply {
+                    addState(
+                        intArrayOf(android.R.attr.state_pressed),
+                        context.roundedBackground(Palette.ACCENT_SOFT, 10f, Palette.ACCENT, 2f)
+                    )
+                    addState(
+                        intArrayOf(android.R.attr.state_focused),
+                        context.roundedBackground(Palette.ACCENT_SOFT, 10f, Palette.ACCENT, 2f)
+                    )
+                    addState(intArrayOf(), defaultRowBackground)
+                }
+                setOnClickListener { onClick() }
+            } else if (background != null) {
+                setBackground(background)
+            }
         }
         for (i in columns.indices) {
             val column = columns[i]
             val cell = context.makeText(
                 values.getOrElse(i) { "" },
-                fontSizeSp,
+                cellFontSizes?.getOrNull(i) ?: fontSizeSp,
                 overrideColors?.getOrNull(i) ?: defaultColor,
                 bold = column.bold,
                 gravity = column.gravity
