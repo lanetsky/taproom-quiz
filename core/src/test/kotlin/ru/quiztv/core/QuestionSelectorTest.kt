@@ -172,6 +172,47 @@ class QuestionSelectorTest {
     }
 
     @Test
+    fun `mix draws three different themes and over time covers all seven including games`() {
+        val ids = listOf("general", "music", "cinema", "games", "history", "science", "geography")
+        val bank = QuestionBank(
+            version = 1,
+            themes = ids.map { id ->
+                Theme(
+                    id = id,
+                    title = id,
+                    questions = (1..40).map { i ->
+                        Question("$id-q$i", "Вопрос $id $i", listOf("A$i", "B$i", "C$i", "D$i"), i % 4)
+                    }
+                )
+            }
+        )
+        val store = MemoryProgressStore()
+        val seenThemes = HashSet<String>()
+        val seenQuestions = HashMap<String, MutableSet<String>>()
+        repeat(12) { gameIndex ->
+            val selector = QuestionSelector(bank, store, Random(700 + gameIndex))
+            val plan = selector.createGamePlan(config, GameMode.Mix)
+            assertEquals(3, plan.rounds.size)
+            val themes = plan.rounds.map { it.themeId }
+            assertEquals("Mix must use three different themes", 3, themes.toSet().size)
+            val gameIds = plan.rounds.flatMap { round -> round.questions.map { it.id } }
+            assertEquals("All 15 questions of a game must be different", 15, gameIds.toSet().size)
+            plan.rounds.forEach { round ->
+                assertTrue("Unknown theme ${round.themeId}", round.themeId in ids)
+                assertEquals(5, round.questions.size)
+                val used = seenQuestions.getOrPut(round.themeId) { HashSet() }
+                round.questions.forEach { q ->
+                    assertFalse("Mix repeated ${q.id} before the pool was exhausted", q.id in used)
+                    used += q.id
+                }
+            }
+            seenThemes += themes
+        }
+        assertEquals("Over 12 games Mix must be able to pick every theme", ids.toSet(), seenThemes)
+        assertTrue("Video games must be selectable in Mix", "games" in seenThemes)
+    }
+
+    @Test
     fun `single theme mode rejects unknown themes`() {
         val selector = QuestionSelector(testBank(), MemoryProgressStore(), Random(1))
         try {
