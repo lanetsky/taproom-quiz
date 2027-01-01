@@ -431,6 +431,32 @@ class QuizServerIntegrationTest {
                     !it.getAsJsonObject("state").get("paused").asBoolean &&
                     it.getAsJsonObject("state").string("phase") == "QUESTION"
             }
+
+            // A regular player cannot finish the game early.
+            c2.sendJson(JsonObject().apply { addProperty("type", "abort_game") })
+            val abortDenied = c2.awaitMessage(4000) {
+                it.string("type") == "error" && it.string("code") == "NOT_HOST"
+            }
+            assertFalse(abortDenied.get("fatal").asBoolean)
+            assertEquals(Phase.QUESTION, server.currentState()!!.phase)
+
+            // The host phone finishes the game early: everyone returns to the lobby.
+            c1.sendJson(JsonObject().apply { addProperty("type", "abort_game") })
+            val aborted = c2.awaitMessage(4000) {
+                it.string("type") == "state" && it.getAsJsonObject("state").string("phase") == "LOBBY"
+            }
+            assertEquals(2, aborted.getAsJsonObject("state").getAsJsonArray("players").size())
+            c1.awaitMessage(4000) {
+                it.string("type") == "state" && it.getAsJsonObject("state").string("phase") == "LOBBY"
+            }
+            assertEquals(Phase.LOBBY, server.currentState()!!.phase)
+
+            // Nothing to abort in the lobby: the command is rejected politely.
+            c1.sendJson(JsonObject().apply { addProperty("type", "abort_game") })
+            val nothingToAbort = c1.awaitMessage(4000) {
+                it.string("type") == "error" && it.string("code") == "ABORT_FAILED"
+            }
+            assertFalse(nothingToAbort.get("fatal").asBoolean)
         } finally {
             c1.abort()
             c2.abort()

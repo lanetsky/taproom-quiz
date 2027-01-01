@@ -303,8 +303,27 @@ class QuizServer(
             "ping" -> conn.sendText(gson.toJson(PongMessage()))
             "start_game" -> handleStartGame(conn, obj)
             "host_continue" -> handleHostContinue(conn)
+            "abort_game" -> handleAbortGame(conn)
             "pause" -> handlePause(conn)
             "resume" -> handleResume(conn)
+        }
+    }
+
+    /** Host phone: finish the current game early and return everyone to the lobby. */
+    private fun handleAbortGame(conn: ClientSocket) {
+        val playerId = conn.playerId ?: return
+        if (!engine.isHost(playerId)) {
+            sendNonFatal(conn, "NOT_HOST", "Завершить игру может только ведущий.")
+            return
+        }
+        val before = engine.currentVersion()
+        val now = clock()
+        val aborted = engine.abortToLobby(now)
+        if (!aborted) {
+            sendNonFatal(conn, "ABORT_FAILED", "Сейчас нечего завершать.")
+        }
+        if (engine.currentVersion() != before) {
+            broadcastState(now)
         }
     }
 

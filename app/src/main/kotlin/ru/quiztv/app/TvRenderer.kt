@@ -736,10 +736,12 @@ class TvRenderer(
             gravity = Gravity.CENTER
         }
         val startButton = TvButton(context, "Начать игру") { callbacks.onStartGame() }
-        // A player in the lobby keeps the button enabled even during a short
-        // connection blip: the slot is kept (lobby grace) and the game can
-        // still start — the player reconnects into it with the token.
-        startButton.setEnabledState(state.players.isNotEmpty())
+        // Only a connected player makes the game startable: leftover
+        // disconnected slots (kept up to 60 s for reconnects) cannot start a
+        // game on their own. Sleeping phones in the lobby stay connected
+        // because the server keeps idle lobby sockets for 5 minutes.
+        val hasConnectedPlayers = state.players.any { it.connected }
+        startButton.setEnabledState(hasConnectedPlayers)
         buttonsRow.addView(
             startButton,
             LinearLayout.LayoutParams(0, context.dp(52), 1.1f).apply {
@@ -761,9 +763,8 @@ class TvRenderer(
                 topMargin = context.dp(10)
             }
         )
-        val hasPlayers = state.players.isNotEmpty()
         val footerHint = context.makeText(
-            if (!hasPlayers) "Ожидаем первого игрока… · «Обновления» — справа"
+            if (!hasConnectedPlayers) "Ожидаем первого игрока… · «Обновления» — справа"
             else "Пульт: OK — выбрать режим · вправо — обновления",
             16f,
             Palette.MUTED,
@@ -781,12 +782,12 @@ class TvRenderer(
         startButton.tag = TAG_START
         updatesButton.tag = TAG_UPDATES
         val focusView = when {
-            !lobbyHadPlayers && hasPlayers -> startButton
+            !lobbyHadPlayers && hasConnectedPlayers -> startButton
             lastFocusedTag == TAG_UPDATES -> updatesButton
             startButton.isEnabled -> startButton
             else -> updatesButton
         }
-        lobbyHadPlayers = hasPlayers
+        lobbyHadPlayers = hasConnectedPlayers
         return BuiltScreen(column, focusView)
     }
 

@@ -88,6 +88,15 @@ class GameEngineTest {
         assertFalse(noPlayers.ok)
         assertEquals(Phase.LOBBY, emptyEngine.snapshot(0).phase)
 
+        // Disconnected slots (kept for the grace period) do not count as players.
+        val ghostEngine = newEngine()
+        ghostEngine.joinOk("Аня")
+        assertTrue(ghostEngine.disconnect(ghostEngine.snapshot(0).players[0].id, 0))
+        val ghostStart = ghostEngine.startGame(1_000)
+        assertFalse("A lobby with only disconnected players must not start", ghostStart.ok)
+        assertEquals("В лобби пока нет игроков.", ghostStart.message)
+        assertEquals(Phase.LOBBY, ghostEngine.snapshot(1_000).phase)
+
         val failingEngine = newEngine(planProvider = { _: GameMode -> throw IllegalStateException("Нет подходящих тем") })
         failingEngine.joinOk("Аня")
         val failed = failingEngine.startGame(0)

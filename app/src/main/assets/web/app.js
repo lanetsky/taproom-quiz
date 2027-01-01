@@ -16,6 +16,8 @@
     gameScreen: document.getElementById('game-screen'),
     joinForm: document.getElementById('join-form'),
     waitingCard: document.getElementById('waiting-card'),
+    waitingTitle: document.getElementById('waiting-title'),
+    waitingText: document.getElementById('waiting-text'),
     nameInput: document.getElementById('name-input'),
     joinBtn: document.getElementById('join-btn'),
     joinStatus: document.getElementById('join-status'),
@@ -57,9 +59,12 @@
   // Player answer breakdown sheet (opened by tapping a name on the results).
   var detailSheet = null;
   var detailSheetVersion = null;
+  // Host-only "finish the game early" confirmation.
+  var finishConfirm = null;
   // True while the TV is in an active game and this phone is waiting for the
   // next lobby (for example after a longer network drop or a page reload).
   var waitingForLobby = false;
+  var connectFailures = 0;
 
   // Dynamic references for the current view.
   var timerEl = null;
@@ -270,9 +275,20 @@
       if (waitingForLobby) {
         // Keep the "waiting for the next lobby" screen; retry quietly.
         showWaitingForLobby();
-      } else if (els.gameScreen.classList.contains('hidden')) {
-        showJoinScreen('Нет связи с телевизором. Пробуем снова…', false, true);
+      } else if (state == null) {
+        // Automatic reconnect after a reload/reopen: never fall back to the
+        // name form on a transient failure — show "connecting" and retry.
+        connectFailures++;
+        if (connectFailures >= 4) {
+          inSession = false;
+          showJoinScreen(CONNECT_ERROR, true, false);
+          return;
+        }
+        showConnectingScreen();
       } else {
+        // A game session is already on screen: stay on it, show the banner and
+        // reconnect in the background. Never throw the player to the start.
+        showGameScreen();
         scheduleConnBanner();
         refreshQuestionUi();
       }
@@ -312,6 +328,7 @@
       fatalJoin = false;
       inSession = true;
       waitingForLobby = false;
+      connectFailures = 0;
       socketReady = true;
       reconnectDelay = 300;
       if (reconnectTimer) {
@@ -454,12 +471,28 @@
     }, 1200);
   }
 
-  function showWaitingForLobby() {
+  function showWaitingCard(title, text) {
     els.gameScreen.classList.add('hidden');
     els.joinScreen.classList.remove('hidden');
     els.joinForm.classList.add('hidden');
     els.waitingCard.classList.remove('hidden');
+    if (els.waitingTitle) els.waitingTitle.textContent = title;
+    if (els.waitingText) els.waitingText.textContent = text;
     showConnBanner(false);
+  }
+
+  function showWaitingForLobby() {
+    showWaitingCard(
+      'Игра уже идёт',
+      'Оставайтесь на этой странице — подключимся автоматически, когда на телевизоре снова появится лобби.'
+    );
+  }
+
+  function showConnectingScreen() {
+    showWaitingCard(
+      'Подключаемся к телевизору…',
+      'Проверяем связь с игрой. Если телевизор доступен, вы вернётесь в игру автоматически.'
+    );
   }
 
   function showJoinScreen(message, isError, busy) {
@@ -644,6 +677,9 @@
         !state.paused && (state.phase === 'FINAL' || state.phase === 'ROUND_RESULT');
       if (!stillResult || detailSheetVersion !== state.version) closePlayerDetails();
     }
+    if (finishConfirm && (state.phase === 'LOBBY' || state.phase === 'FINAL')) {
+      closeFinishConfirm();
+    }
 
     var key = stateKey(state);
     var keyChanged = key !== viewKey;
@@ -766,10 +802,74 @@
     return view;
   }
 
+  function closeFinishConfirm() {
+    if (finishConfirm && finishConfirm.parentNode) {
+      finishConfirm.parentNode.removeChild(finishConfirm);
+    }
+    finishConfirm = null;
+  }
+
+  function openFinishGameConfirm() {
+    if (!isHost() || !state || state.phase === 'LOBBY' || state.phase === 'FINAL') return;
+    closeFinishConfirm();
+    var overlay = el('div', 'sheet-overlay finish-overlay');
+    overlay.addEventListener('click', function (ev) {
+      if (ev.target === overlay) closeFinishConfirm();
+    });
+    var card = el('section', 'sheet finish-sheet');
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.appendChild(el('div', 'eyebrow', 'Досрочное завершение'));
+    card.appendChild(el('h2', 'finish-title', 'Завершить игру?'));
+    card.appendChild(
+      el(
+        'p',
+        'finish-text',
+        'Текущая партия завершится, а все игроки вернутся в лобби. Использованные вопросы не будут повторяться.'
+      )
+    );
+    var actions = el('div', 'finish-actions');
+    var cancel = el('button', 'btn btn-secondary btn-block', 'Продолжить игру');
+    cancel.type = 'button';
+    cancel.addEventListener('click', closeFinishConfirm);
+    var confirm = el('button', 'btn btn-block btn-finish-confirm', 'Завершить игру');
+    confirm.type = 'button';
+    confirm.addEventListener('click', function () {
+      confirm.disabled = true;
+      if (!sendJson({ type: 'abort_game' })) {
+        confirm.disabled = false;
+        closeFinishConfirm();
+        scheduleConnBanner();
+        return;
+      }
+      closeFinishConfirm();
+    });
+    append(actions, cancel, confirm);
+    card.appendChild(actions);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+    finishConfirm = overlay;
+    cancel.focus();
+  }
+
+  function buildFinishGameBlock() {
+    var wrap = el('div', 'finish-game-block');
+    var button = el('button', 'btn btn-block btn-finish-game', 'Завершить игру');
+    button.type = 'button';
+    button.addEventListener('click', openFinishGameConfirm);
+    wrap.appendChild(button);
+    wrap.appendChild(el('p', 'finish-game-note', 'Досрочно завершить партию и вернуться в лобби'));
+    return wrap;
+  }
+
   function buildView() {
     clear(els.gameContent);
     if (state.paused) {
-      els.gameContent.appendChild(buildPaused());
+      var pausedView = buildPaused();
+      if (isHost() && state.phase !== 'LOBBY' && state.phase !== 'FINAL') {
+        pausedView.appendChild(buildFinishGameBlock());
+      }
+      els.gameContent.appendChild(pausedView);
       return;
     }
     if (state.phase === 'LOBBY' && hostModeSelect && isHost()) {
@@ -799,6 +899,10 @@
       default:
         view = el('div', 'view');
         break;
+    }
+    // Host-only: finish the game early and return everyone to the lobby.
+    if (view && isHost() && state.phase !== 'LOBBY' && state.phase !== 'FINAL') {
+      view.appendChild(buildFinishGameBlock());
     }
     if (view) els.gameContent.appendChild(view);
   }
@@ -1496,7 +1600,10 @@
   window.setInterval(updateTimer, 100);
 
   document.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Escape' && detailSheet) {
+    if (ev.key !== 'Escape') return;
+    if (finishConfirm) {
+      closeFinishConfirm();
+    } else if (detailSheet) {
       closePlayerDetails();
     }
   });
@@ -1508,12 +1615,14 @@
     var savedToken = lsGet(KEY_TOKEN) || '';
     els.nameInput.value = savedName;
 
-    var auto = ssGet(KEY_AUTOCONNECT) === '1';
-    if (auto && savedName && savedToken) {
+    // Returning visitor (or page reloaded/discarded by the phone browser):
+    // restore the session from the saved token automatically and show a calm
+    // "connecting" card instead of the name form.
+    if (savedName && savedToken) {
       joinRequest = { name: savedName, token: savedToken };
       inSession = true;
       reconnectDelay = 300;
-      showJoinScreen('Подключаемся к игре…', false, true);
+      showConnectingScreen();
       openSocket();
     } else {
       showJoinScreen('', false, false);
