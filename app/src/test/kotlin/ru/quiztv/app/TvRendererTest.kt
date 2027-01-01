@@ -210,9 +210,7 @@ class TvRendererTest {
         assertTrue(texts.any { it == "Taproom Quiz" })
         assertTrue(texts.any { it == "Начать игру" })
         assertTrue(texts.any { it.contains("Нет сети") })
-        // Start always stays focusable (and visually stable) with no players;
-        // MainActivity guards the click and shows a hint instead of starting.
-        assertTrue("Start must stay focusable with no players", button(renderer, "Начать игру").isEnabled)
+        assertFalse("Start must be disabled with no players", button(renderer, "Начать игру").isEnabled)
         assertTrue("Updates button must stay available", button(renderer, "Обновления").isEnabled)
 
         val lobby = snapshot(Phase.LOBBY, players = players(12))

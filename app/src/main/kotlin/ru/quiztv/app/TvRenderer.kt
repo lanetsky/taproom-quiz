@@ -757,12 +757,12 @@ class TvRenderer(
             gravity = Gravity.CENTER
         }
         val startButton = TvButton(context, "Начать игру") { callbacks.onStartGame() }
-        // The Start button always stays focusable and never changes its look
-        // on its own: flickering enabled/disabled (and the focus jumps caused
-        // by it) looked like buttons pressing themselves. If nobody is
-        // connected, pressing it just shows a hint (MainActivity checks).
+        // "Начать игру" is enabled only when at least one player is actually
+        // connected. Disconnected slots kept for the grace period do not count.
+        // (Since the socket read-timeout bug is fixed, connected status no
+        // longer flickers while the phone just sits in the lobby.)
         val hasConnectedPlayers = state.players.any { it.connected }
-        startButton.setEnabledState(true)
+        startButton.setEnabledState(hasConnectedPlayers)
         buttonsRow.addView(
             startButton,
             LinearLayout.LayoutParams(0, context.dp(52), 1.1f).apply {
@@ -807,7 +807,13 @@ class TvRenderer(
         updatesButton.setOnFocusChangeListener { _, hasFocus ->
             if (hasFocus) lobbyFocusOnUpdates = true
         }
-        val focusView = if (lobbyFocusOnUpdates) updatesButton else startButton
+        val focusView = when {
+            !hasConnectedPlayers -> updatesButton
+            !lobbyHadPlayers && hasConnectedPlayers -> startButton
+            lobbyFocusOnUpdates -> updatesButton
+            else -> startButton
+        }
+        lobbyHadPlayers = hasConnectedPlayers
         return BuiltScreen(column, focusView)
     }
 
