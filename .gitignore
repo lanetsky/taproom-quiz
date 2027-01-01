@@ -1,0 +1,16 @@
+dist/
+.gradle/
+build/
+**/build/
+.kotlin/
+local.properties
+.idea/
+*.iml
+node_modules/
+captures/
+.externalNativeBuild/
+.cxx/
+keystore.properties
+*.jks
+__pycache__/
+*.pyc

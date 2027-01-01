@@ -1,0 +1,10 @@
+{
+  "files": [
+    "general.json",
+    "music.json",
+    "cinema.json",
+    "history.json",
+    "science.json",
+    "geography.json"
+  ]
+}

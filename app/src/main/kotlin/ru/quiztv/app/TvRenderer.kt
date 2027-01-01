@@ -1,0 +1,1310 @@
+package ru.quiztv.app
+
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.os.SystemClock
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.ScrollView
+import android.widget.TextView
+import ru.quiztv.core.GameMode
+import ru.quiztv.core.GameStateSnapshot
+import ru.quiztv.core.Phase
+import ru.quiztv.core.PlayerDto
+import ru.quiztv.core.RevealDto
+import ru.quiztv.core.StandingDto
+import java.util.Locale
+import kotlin.math.ceil
+import kotlin.math.min
+
+data class ThemeOption(val id: String, val title: String, val questionCount: Int)
+
+/**
+ * Builds and updates all TV screens with plain Android views. No touch input is
+ * required: every interactive element is a focusable button reachable with the
+ * remote's D-pad and OK key.
+ */
+class TvRenderer(
+    private val context: Context,
+    private val callbacks: Callbacks
+) {
+    interface Callbacks {
+        fun onStartGame()
+        fun onSelectMode(mode: GameMode)
+        fun onContinue()
+        fun onRetry()
+        fun onTogglePause()
+        fun onCheckUpdates()
+    }
+
+    private class BuiltScreen(val view: View, val focus: View? = null)
+
+    private data class TableColumn(
+        val weight: Float,
+        val gravity: Int = Gravity.START,
+        val ellipsize: Boolean = false,
+        val bold: Boolean = false,
+        val isName: Boolean = false
+    )
+
+    private val root = FrameLayout(context).apply {
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Palette.BG_TOP, Palette.BG_BOTTOM)
+        )
+    }
+
+    private var lastKey: String? = null
+
+    private var timerView: TextView? = null
+    private var progressView: ProgressBar? = null
+    private var timerFormatter: ((Long) -> String)? = null
+    private var timedDuration: Long = 0L
+    private var timedDeadline: Long = 0L
+    private var answeredView: TextView? = null
+
+    private var qrCacheUrl: String? = null
+    private var qrCacheSize: Int = 0
+    private var qrCacheBitmap: Bitmap? = null
+    private var themes: List<ThemeOption> = emptyList()
+
+    val rootView: View get() = root
+
+    fun setThemes(options: List<ThemeOption>) {
+        themes = options
+    }
+
+    fun render(state: GameStateSnapshot, joinUrl: String?, updateLabel: String? = null) {
+        val key = keyFor(state, joinUrl, updateLabel)
+        if (key != lastKey) {
+            lastKey = key
+            clearDynamicRefs()
+            val built = buildScreen(state, joinUrl, updateLabel)
+            replaceScreen(built, key)
+        }
+        if (state.phase == Phase.QUESTION && !state.paused) {
+            updateAnswered(state)
+        }
+        val duration = state.durationMs
+        if (!state.paused && duration != null && timerView != null) {
+            timedDuration = duration
+            timedDeadline = SystemClock.uptimeMillis() + (state.remainingMs ?: 0L)
+            updateCountdown()
+        }
+    }
+
+    /** Local TV-only screen: choose "Mix" or one theme for the whole game. */
+    fun showModeSelect() {
+        val key = "MODE_SELECT:${themes.joinToString(",") { it.id }}"
+        if (key == lastKey) return
+        lastKey = key
+        clearDynamicRefs()
+        replaceScreen(buildModeSelect(), key)
+    }
+
+    /** Called by the activity roughly every 100 ms. */
+    fun updateCountdown() {
+        val view = timerView ?: return
+        val duration = timedDuration.coerceAtLeast(1L)
+        val remaining = (timedDeadline - SystemClock.uptimeMillis()).coerceIn(0L, duration)
+        view.text = timerFormatter?.invoke(remaining).orEmpty()
+        progressView?.progress = ((remaining * 1000L) / duration).toInt()
+    }
+
+    fun showStatus(
+        title: String,
+        message: String,
+        buttonText: String? = null,
+        onButton: (() -> Unit)? = null
+    ) {
+        val key = "STATUS:$title|$message|$buttonText"
+        if (key == lastKey) return
+        lastKey = key
+        clearDynamicRefs()
+        replaceScreen(buildInfoScreen(title, message, buttonText, onButton), key)
+    }
+
+    // ---------------------------------------------------------------- plumbing
+
+    private fun clearDynamicRefs() {
+        timerView = null
+        progressView = null
+        timerFormatter = null
+        timedDuration = 0L
+        timedDeadline = 0L
+        answeredView = null
+    }
+
+    private fun replaceScreen(built: BuiltScreen, key: String) {
+        root.removeAllViews()
+        root.addView(built.view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        val focus = built.focus
+        if (focus != null) {
+            root.post {
+                if (lastKey == key && focus.isAttachedToWindow) {
+                    focus.requestFocus()
+                }
+            }
+        }
+    }
+
+    private fun keyFor(state: GameStateSnapshot, joinUrl: String?, updateLabel: String?): String {
+        if (state.paused) return "PAUSED:${state.version}"
+        return when (state.phase) {
+            Phase.LOBBY -> "LOBBY:${state.version}:${joinUrl.orEmpty()}:${updateLabel.orEmpty()}"
+            Phase.ROUND_INTRO -> "INTRO:${state.roundIndex}:${state.rounds.getOrNull(state.roundIndex)?.themeId.orEmpty()}"
+            Phase.QUESTION -> "QUESTION:${state.roundIndex}:${state.questionIndex}"
+            Phase.REVEAL -> "REVEAL:${state.roundIndex}:${state.questionIndex}:${state.version}"
+            Phase.ROUND_RESULT -> "ROUND_RESULT:${state.roundIndex}:${state.version}"
+            Phase.FINAL -> "FINAL:${state.version}"
+        }
+    }
+
+    private fun buildScreen(
+        state: GameStateSnapshot,
+        joinUrl: String?,
+        updateLabel: String?
+    ): BuiltScreen {
+        if (state.paused) return buildPaused(state)
+        return when (state.phase) {
+            Phase.LOBBY -> buildLobby(state, joinUrl, updateLabel)
+            Phase.ROUND_INTRO -> buildIntro(state)
+            Phase.QUESTION -> buildQuestion(state, reveal = false)
+            Phase.REVEAL -> buildQuestion(state, reveal = true)
+            Phase.ROUND_RESULT -> buildRoundResult(state)
+            Phase.FINAL -> buildFinal(state)
+        }
+    }
+
+    private fun buildInfoScreen(
+        title: String,
+        message: String,
+        buttonText: String?,
+        onButton: (() -> Unit)?
+    ): BuiltScreen {
+        val column = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(context.dp(80), context.dp(40), context.dp(80), context.dp(40))
+        }
+        column.addView(
+            context.makeText(title, 38f, Palette.TEXT, bold = true, gravity = Gravity.CENTER)
+        )
+        val messageView = context.makeText(message, 22f, Palette.MUTED, gravity = Gravity.CENTER)
+        messageView.setLineSpacing(0f, 1.2f)
+        column.addView(
+            messageView,
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(14) }
+        )
+        var focus: View? = null
+        if (buttonText != null && onButton != null) {
+            val button = TvButton(context, buttonText, onClick = onButton)
+            button.minimumWidth = context.dp(240)
+            val lp = LinearLayout.LayoutParams(WRAP_CONTENT, context.dp(52)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = context.dp(26)
+            }
+            column.addView(button, lp)
+            focus = button
+        }
+        return BuiltScreen(column, focus)
+    }
+
+    // ----------------------------------------------------------------- modes
+
+    private fun buildModeSelect(): BuiltScreen {
+        val column = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(context.dp(36), context.dp(20), context.dp(36), context.dp(16))
+        }
+
+        val titleRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        titleRow.addView(
+            context.makeText(
+                "Выберите режим",
+                30f,
+                Palette.TEXT,
+                bold = true,
+                letterSpacing = -0.02f,
+                weight = 760
+            ),
+            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+        )
+        titleRow.addView(
+            context.makeText(
+                "Taproom Quiz",
+                18f,
+                Palette.ACCENT_LIGHT,
+                bold = true,
+                letterSpacing = 0.02f
+            ),
+            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
+        )
+        column.addView(titleRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        column.addView(
+            context.makeText(
+                "«Микс» — 3 разные случайные темы. Или выберите тему — все 3 раунда будут по ней.",
+                17f,
+                Palette.SECONDARY
+            ),
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(4) }
+        )
+
+        val mixCard = TvSelectableCard(
+            context,
+            "Микс",
+            "3 разные случайные темы · 15 вопросов"
+        ) { callbacks.onSelectMode(GameMode.Mix) }
+        column.addView(
+            mixCard,
+            LinearLayout.LayoutParams(MATCH_PARENT, context.dp(78)).apply { topMargin = context.dp(12) }
+        )
+
+        if (themes.isEmpty()) {
+            column.addView(
+                context.makeText(
+                    "Темы загружаются…",
+                    19f,
+                    Palette.MUTED,
+                    gravity = Gravity.CENTER
+                ),
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(20) }
+            )
+        } else {
+            val grid = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            var index = 0
+            while (index < themes.size) {
+                val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+                for (col in 0..2) {
+                    val theme = themes.getOrNull(index + col)
+                    val lp = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+                    val horizontal = context.dp(5)
+                    val vertical = context.dp(4)
+                    lp.setMargins(horizontal, vertical, horizontal, vertical)
+                    if (theme != null) {
+                        val count = theme.questionCount
+                        val card = TvSelectableCard(
+                            context,
+                            theme.title,
+                            "$count ${plural(count, "вопрос", "вопроса", "вопросов")} · 3 раунда"
+                        ) { callbacks.onSelectMode(GameMode.SingleTheme(theme.id)) }
+                        card.layoutParams = lp
+                        row.addView(card)
+                    } else {
+                        row.addView(View(context), lp)
+                    }
+                }
+                grid.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+                index += 3
+            }
+            column.addView(
+                grid,
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(8) }
+            )
+        }
+
+        column.addView(View(context), LinearLayout.LayoutParams(1, 0, 1f))
+        column.addView(
+            context.makeText(
+                "Пульт: выберите режим и нажмите OK · «Назад» — вернуться в лобби",
+                15f,
+                Palette.MUTED,
+                gravity = Gravity.CENTER
+            ),
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(6) }
+        )
+        return BuiltScreen(column, mixCard)
+    }
+
+    private fun buildPaused(state: GameStateSnapshot): BuiltScreen {
+        val outer = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(context.dp(48), context.dp(32), context.dp(48), context.dp(32))
+        }
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = context.gradientBackground(
+                intArrayOf(Palette.HERO_START, Palette.HERO_END),
+                radiusDp = 24f,
+                strokeColor = Color.argb(41, 170, 200, 255),
+                strokeDp = 1f
+            )
+            setPadding(context.dp(36), context.dp(26), context.dp(36), context.dp(24))
+        }
+        card.addView(
+            context.makeText(
+                "ПАУЗА",
+                20f,
+                Palette.ACCENT_LIGHT,
+                bold = true,
+                gravity = Gravity.CENTER,
+                letterSpacing = 0.16f,
+                weight = 750
+            )
+        )
+        card.addView(
+            context.makeText(
+                "Игра приостановлена",
+                42f,
+                Palette.TEXT,
+                bold = true,
+                gravity = Gravity.CENTER,
+                letterSpacing = -0.02f,
+                weight = 780
+            ),
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(8) }
+        )
+
+        val theme = state.roundTheme ?: state.rounds.getOrNull(state.roundIndex)?.themeTitle.orEmpty()
+        val contextLine = when (state.phase) {
+            Phase.ROUND_INTRO ->
+                "Раунд ${state.roundIndex + 1} из ${state.config.rounds} · тема «$theme»"
+            Phase.QUESTION, Phase.REVEAL ->
+                "Раунд ${state.roundIndex + 1} из ${state.config.rounds} · вопрос ${state.questionIndex + 1} из ${state.config.questionsPerRound}"
+            else -> ""
+        }
+        if (contextLine.isNotEmpty()) {
+            card.addView(
+                context.makeText(
+                    contextLine,
+                    19f,
+                    Palette.ACCENT_2,
+                    bold = true,
+                    gravity = Gravity.CENTER
+                ),
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(12) }
+            )
+        }
+        card.addView(
+            context.makeText(
+                "Таймер остановлен. Все игроки видят экран паузы, ответы сейчас не принимаются.",
+                18f,
+                Palette.SECONDARY,
+                gravity = Gravity.CENTER
+            ),
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(8) }
+        )
+
+        val resumeButton = TvButton(context, "Продолжить") { callbacks.onTogglePause() }
+        resumeButton.minimumWidth = context.dp(320)
+        card.addView(
+            resumeButton,
+            LinearLayout.LayoutParams(WRAP_CONTENT, context.dp(56)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = context.dp(22)
+            }
+        )
+        card.addView(
+            context.makeText(
+                "OK — продолжить игру · «Назад» — прервать",
+                15f,
+                Palette.MUTED,
+                gravity = Gravity.CENTER
+            ),
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(8) }
+        )
+
+        outer.addView(card, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        return BuiltScreen(outer, resumeButton)
+    }
+
+    // ------------------------------------------------------------------ lobby
+
+    private fun buildLobby(state: GameStateSnapshot, joinUrl: String?, updateLabel: String?): BuiltScreen {
+        val screenHeightPx = context.resources.displayMetrics.heightPixels
+        val qrSizePx = min(context.dp(232), (screenHeightPx * 0.43f).toInt())
+        val qrPaddingPx = context.dp(12)
+
+        val column = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(context.dp(36), context.dp(22), context.dp(36), context.dp(18))
+        }
+
+        val brandText = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        brandText.addView(
+            context.makeText(
+                "Taproom Quiz",
+                34f,
+                Palette.TEXT,
+                bold = true,
+                letterSpacing = -0.02f,
+                weight = 760
+            )
+        )
+        brandText.addView(
+            context.makeText(
+                "3 РАУНДА × 5 ВОПРОСОВ · 30 СЕКУНД · 6 ТЕМ",
+                14f,
+                Palette.ACCENT_LIGHT,
+                bold = true,
+                letterSpacing = 0.06f
+            ),
+            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = context.dp(3) }
+        )
+        column.addView(brandText, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+
+        val contentRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        column.addView(
+            contentRow,
+            LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = context.dp(12) }
+        )
+
+        // ---- left: QR code and URL
+        val leftCard = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = context.roundedBackground(Palette.CARD, 22f, Palette.BORDER, 1f)
+            setPadding(context.dp(14), context.dp(14), context.dp(14), context.dp(12))
+        }
+        contentRow.addView(
+            leftCard,
+            LinearLayout.LayoutParams(0, MATCH_PARENT, 0.42f)
+        )
+
+        val qrFrame = FrameLayout(context).apply {
+            background = context.roundedBackground(Color.WHITE, 16f)
+            setPadding(qrPaddingPx, qrPaddingPx, qrPaddingPx, qrPaddingPx)
+        }
+        val qrInnerPx = (qrSizePx - qrPaddingPx * 2).coerceAtLeast(64)
+        val qrBitmap = if (joinUrl != null) qrBitmapFor(joinUrl, qrInnerPx) else null
+        if (qrBitmap != null) {
+            val image = ImageView(context).apply {
+                scaleType = ImageView.ScaleType.CENTER
+                setImageBitmap(qrBitmap)
+                contentDescription = "QR-код для подключения"
+            }
+            qrFrame.addView(image, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        } else {
+            val placeholderText = if (joinUrl == null) {
+                "Нет сети\nПодключите ТВ к Wi-Fi или Ethernet"
+            } else {
+                "QR-код\nнедоступен"
+            }
+            val placeholder = context.makeText(
+                placeholderText,
+                20f,
+                Palette.BG,
+                bold = true,
+                gravity = Gravity.CENTER
+            )
+            placeholder.setLineSpacing(context.dpF(4f), 1.1f)
+            qrFrame.addView(
+                placeholder,
+                FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT, Gravity.CENTER)
+            )
+        }
+        leftCard.addView(qrFrame, LinearLayout.LayoutParams(qrSizePx, qrSizePx))
+
+        val urlView = context.makeText(
+            joinUrl?.removeSuffix("/") ?: "Адрес появится после подключения к сети",
+            19f,
+            if (joinUrl != null) Palette.TEXT else Palette.MUTED,
+            bold = joinUrl != null,
+            gravity = Gravity.CENTER
+        )
+        urlView.maxLines = 2
+        urlView.ellipsize = TextUtils.TruncateAt.MIDDLE
+        leftCard.addView(
+            urlView,
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(10) }
+        )
+        leftCard.addView(
+            context.makeText(
+                if (joinUrl != null) "Наведите камеру телефона на QR-код" else "QR-код обновится автоматически",
+                15f,
+                Palette.MUTED,
+                gravity = Gravity.CENTER
+            ),
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(4) }
+        )
+
+        // ---- right: joined players
+        val rightCard = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = context.roundedBackground(Palette.CARD, 22f, Palette.BORDER, 1f)
+            setPadding(context.dp(18), context.dp(14), context.dp(18), context.dp(12))
+        }
+        contentRow.addView(
+            rightCard,
+            LinearLayout.LayoutParams(0, MATCH_PARENT, 0.58f).apply { marginStart = context.dp(16) }
+        )
+
+        val playersHeader = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        playersHeader.addView(
+            context.makeText("ИГРОКИ", 18f, Palette.ACCENT, bold = true, letterSpacing = 0.08f),
+            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+        )
+        playersHeader.addView(
+            context.makeText("${state.players.size} / 12", 18f, Palette.MUTED, bold = true)
+        )
+        rightCard.addView(playersHeader)
+        rightCard.addView(
+            context.makeText("Сканируйте QR-код, вводите имя и ждите начала", 15f, Palette.MUTED),
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(2) }
+        )
+
+        val listContainer = FrameLayout(context)
+        rightCard.addView(
+            listContainer,
+            LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = context.dp(6) }
+        )
+        if (state.players.isEmpty()) {
+            val empty = context.makeText(
+                "Пока никого.\nКак только кто-то отсканирует QR-код, имя появится здесь.",
+                19f,
+                Palette.MUTED,
+                gravity = Gravity.CENTER
+            )
+            empty.setLineSpacing(context.dpF(4f), 1.15f)
+            listContainer.addView(
+                empty,
+                FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT, Gravity.CENTER)
+            )
+        } else {
+            listContainer.addView(
+                buildPlayerList(state.players),
+                FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
+            )
+        }
+
+        // ---- footer: start + update buttons
+        val buttonsRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val startButton = TvButton(context, "Начать игру") { callbacks.onStartGame() }
+        startButton.minimumWidth = context.dp(300)
+        startButton.setEnabledState(state.players.isNotEmpty())
+        buttonsRow.addView(
+            startButton,
+            LinearLayout.LayoutParams(WRAP_CONTENT, context.dp(52)).apply {
+                marginEnd = context.dp(12)
+            }
+        )
+        val updatesButton = TvButton(
+            context,
+            updateLabel ?: "Обновления",
+            style = TvButtonStyle.SECONDARY
+        ) { callbacks.onCheckUpdates() }
+        buttonsRow.addView(
+            updatesButton,
+            LinearLayout.LayoutParams(WRAP_CONTENT, context.dp(52))
+        )
+        column.addView(
+            buttonsRow,
+            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = context.dp(10)
+            }
+        )
+        val footerHint = context.makeText(
+            if (state.players.isEmpty()) "Ожидаем первого игрока… · «Обновления» — справа"
+            else "Пульт: OK — выбрать режим · вправо — обновления",
+            16f,
+            Palette.MUTED,
+            gravity = Gravity.CENTER
+        )
+        column.addView(
+            footerHint,
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(6) }
+        )
+
+        return BuiltScreen(column, if (state.players.isNotEmpty()) startButton else updatesButton)
+    }
+
+    private fun buildPlayerList(players: List<PlayerDto>): View {
+        val grid = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        var index = 0
+        while (index < players.size) {
+            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            for (col in 0..1) {
+                val player = players.getOrNull(index + col)
+                if (player != null) {
+                    val chip = context.makeText(
+                        "${index + col + 1}. ${player.name}",
+                        18f,
+                        if (player.connected) Palette.TEXT else Palette.MUTED,
+                        bold = false
+                    )
+                    chip.maxLines = 1
+                    chip.ellipsize = TextUtils.TruncateAt.END
+                    chip.setPadding(context.dp(12), context.dp(6), context.dp(12), context.dp(6))
+                    chip.background = context.roundedBackground(
+                        Palette.CARD_2, 12f, Palette.BORDER, 1f
+                    )
+                    val lp = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+                    val m = context.dp(3)
+                    lp.setMargins(m, m, m, m)
+                    row.addView(chip, lp)
+                } else {
+                    val spacer = View(context)
+                    val lp = LinearLayout.LayoutParams(0, 1, 1f)
+                    val m = context.dp(3)
+                    lp.setMargins(m, m, m, m)
+                    row.addView(spacer, lp)
+                }
+            }
+            grid.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            index += 2
+        }
+        return grid
+    }
+
+    private fun qrBitmapFor(url: String, sizePx: Int): Bitmap? {
+        if (qrCacheUrl == url && qrCacheSize == sizePx) return qrCacheBitmap
+        val bitmap = QrGenerator.generate(url, sizePx)
+        qrCacheUrl = url
+        qrCacheSize = sizePx
+        qrCacheBitmap = bitmap
+        return bitmap
+    }
+
+    // ------------------------------------------------------------ round intro
+
+    private fun buildIntro(state: GameStateSnapshot): BuiltScreen {
+        val outer = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(context.dp(40), context.dp(28), context.dp(40), context.dp(26))
+        }
+        outer.addView(View(context), LinearLayout.LayoutParams(1, 0, 0.7f))
+
+        val hero = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = context.gradientBackground(
+                intArrayOf(Palette.HERO_START, Palette.HERO_END),
+                radiusDp = 22f,
+                strokeColor = Color.argb(41, 170, 200, 255),
+                strokeDp = 1f
+            )
+            setPadding(context.dp(32), context.dp(26), context.dp(32), context.dp(24))
+        }
+        hero.addView(
+            context.makeText(
+                "РАУНД ${state.roundIndex + 1} ИЗ ${state.config.rounds}",
+                22f,
+                Palette.ACCENT_LIGHT,
+                bold = true,
+                gravity = Gravity.CENTER,
+                letterSpacing = 0.08f,
+                weight = 750
+            )
+        )
+        hero.addView(
+            context.makeText(
+                "ТЕМА РАУНДА",
+                16f,
+                Palette.MUTED,
+                bold = true,
+                gravity = Gravity.CENTER,
+                letterSpacing = 0.12f
+            ),
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(18) }
+        )
+        val themeView = context.makeText(
+            state.roundTheme ?: state.rounds.getOrNull(state.roundIndex)?.themeTitle ?: "—",
+            54f,
+            Palette.TEXT,
+            bold = true,
+            gravity = Gravity.CENTER,
+            letterSpacing = -0.02f,
+            weight = 780
+        )
+        themeView.maxLines = 2
+        themeView.ellipsize = TextUtils.TruncateAt.END
+        themeView.setAutoSizeTextTypeUniformWithConfiguration(32, 54, 1, TypedValue.COMPLEX_UNIT_SP)
+        hero.addView(
+            themeView,
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(6) }
+        )
+        hero.addView(
+            context.makeText(
+                "${state.config.questionsPerRound} вопросов · ${state.config.questionDurationMs / 1000} секунд на ответ",
+                20f,
+                Palette.SECONDARY,
+                gravity = Gravity.CENTER
+            ),
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(14) }
+        )
+
+        val countdown = context.makeText(
+            "",
+            21f,
+            Palette.TEXT,
+            bold = true,
+            gravity = Gravity.CENTER,
+            weight = 700
+        )
+        hero.addView(
+            countdown,
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(24) }
+        )
+        val progress = makeProgressBar()
+        val widthPx = min(context.dp(420), context.resources.displayMetrics.widthPixels - context.dp(180))
+        hero.addView(
+            progress,
+            LinearLayout.LayoutParams(widthPx, context.dp(8)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = context.dp(10)
+            }
+        )
+        val pauseButton = TvButton(
+            context,
+            "Пауза",
+            style = TvButtonStyle.SECONDARY,
+            compact = true
+        ) { callbacks.onTogglePause() }
+        pauseButton.minimumWidth = context.dp(132)
+        hero.addView(
+            pauseButton,
+            LinearLayout.LayoutParams(WRAP_CONTENT, context.dp(40)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = context.dp(14)
+            }
+        )
+        outer.addView(hero, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        outer.addView(View(context), LinearLayout.LayoutParams(1, 0, 1f))
+
+        timerView = countdown
+        progressView = progress
+        timerFormatter = { ms -> "Начинаем через ${secondsCeil(ms)} с" }
+        return BuiltScreen(outer, pauseButton)
+    }
+
+    // ------------------------------------------------------------- question/reveal
+
+    private fun buildQuestion(state: GameStateSnapshot, reveal: Boolean): BuiltScreen {
+        val question = state.question
+            ?: return buildInfoScreen(
+                "Не удалось показать вопрос",
+                "Вернитесь в лобби с помощью кнопки «Назад» на пульте.",
+                null,
+                null
+            )
+        val column = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(context.dp(36), context.dp(22), context.dp(36), context.dp(18))
+        }
+
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val theme = state.roundTheme ?: state.rounds.getOrNull(state.roundIndex)?.themeTitle.orEmpty()
+        val roundLabel = context.makeText(
+            "РАУНД ${state.roundIndex + 1}/${state.rounds.size} · ${theme.uppercase(Locale.ROOT)}",
+            18f,
+            Palette.ACCENT,
+            bold = true,
+            letterSpacing = 0.06f
+        )
+        roundLabel.maxLines = 1
+        roundLabel.ellipsize = TextUtils.TruncateAt.END
+        header.addView(roundLabel, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        header.addView(
+            context.makeText(
+                "Вопрос ${state.questionIndex + 1} из ${state.config.questionsPerRound}",
+                18f,
+                Palette.MUTED
+            ),
+            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = context.dp(18) }
+        )
+        val timerText = context.makeText("", 26f, Palette.TEXT, bold = true, gravity = Gravity.END)
+        timerText.minWidth = context.dp(64)
+        header.addView(timerText, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        val pauseButton = TvButton(
+            context,
+            "Пауза",
+            style = TvButtonStyle.SECONDARY,
+            compact = true
+        ) { callbacks.onTogglePause() }
+        pauseButton.minimumWidth = context.dp(112)
+        header.addView(
+            pauseButton,
+            LinearLayout.LayoutParams(WRAP_CONTENT, context.dp(40)).apply {
+                marginStart = context.dp(12)
+            }
+        )
+        column.addView(header, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+
+        val progress = makeProgressBar()
+        column.addView(
+            progress,
+            LinearLayout.LayoutParams(MATCH_PARENT, context.dp(8)).apply { topMargin = context.dp(10) }
+        )
+
+        val questionView = context.makeText(
+            question.text,
+            31f,
+            Palette.TEXT,
+            bold = true,
+            gravity = Gravity.CENTER
+        )
+        questionView.maxLines = 5
+        questionView.ellipsize = TextUtils.TruncateAt.END
+        questionView.setLineSpacing(0f, 1.12f)
+        questionView.setAutoSizeTextTypeUniformWithConfiguration(20, 31, 1, TypedValue.COMPLEX_UNIT_SP)
+        column.addView(
+            questionView,
+            LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply {
+                topMargin = context.dp(8)
+                bottomMargin = context.dp(8)
+            }
+        )
+
+        column.addView(
+            buildOptions(question.options, if (reveal) state.reveal else null),
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+        )
+
+        if (reveal) {
+            val lastQuestion = state.questionIndex + 1 >= state.config.questionsPerRound
+            val footer = context.makeText(
+                if (lastQuestion) "Раунд завершён — сейчас будут итоги"
+                else "Следующий вопрос начнётся автоматически",
+                17f,
+                Palette.ACCENT_2,
+                bold = true,
+                gravity = Gravity.CENTER
+            )
+            column.addView(
+                footer,
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(8) }
+            )
+        } else {
+            val footer = context.makeText(
+                "",
+                16f,
+                Palette.ACCENT_LIGHT,
+                bold = true,
+                gravity = Gravity.CENTER
+            )
+            footer.setPadding(context.dp(16), context.dp(6), context.dp(16), context.dp(6))
+            footer.background = context.roundedBackground(Palette.ACCENT_SOFT, 999f)
+            column.addView(
+                footer,
+                LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    topMargin = context.dp(8)
+                }
+            )
+            answeredView = footer
+        }
+
+        timerView = timerText
+        progressView = progress
+        timerFormatter = { ms -> "${secondsCeil(ms)} с" }
+        return BuiltScreen(column, pauseButton)
+    }
+
+    private fun buildOptions(options: List<String>, reveal: RevealDto?): View {
+        val grid = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val cardHeight = context.dp(if (reveal != null) 78 else 72)
+        for (rowIndex in 0..1) {
+            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            for (colIndex in 0..1) {
+                val index = rowIndex * 2 + colIndex
+                if (index < options.size) {
+                    val card = OptionCard(context)
+                    if (reveal != null) {
+                        card.bindReveal(
+                            index = index,
+                            text = options[index],
+                            isCorrect = index == reveal.correctIndex,
+                            chosenCount = reveal.distribution.getOrElse(index) { 0 }
+                        )
+                    } else {
+                        card.bindNeutral(index, options[index])
+                    }
+                    val lp = LinearLayout.LayoutParams(0, cardHeight, 1f)
+                    val horizontal = context.dp(5)
+                    lp.setMargins(horizontal, 0, horizontal, 0)
+                    row.addView(card, lp)
+                } else {
+                    row.addView(View(context), LinearLayout.LayoutParams(0, cardHeight, 1f))
+                }
+            }
+            val rowLp = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+            if (rowIndex == 0) rowLp.bottomMargin = context.dp(10)
+            grid.addView(row, rowLp)
+        }
+        return grid
+    }
+
+    private fun updateAnswered(state: GameStateSnapshot) {
+        val view = answeredView ?: return
+        view.text = "Ответили: ${state.answeredCount} из ${state.connectedCount}"
+    }
+
+    // ----------------------------------------------------------- round results
+
+    private fun buildRoundResult(state: GameStateSnapshot): BuiltScreen {
+        val column = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(context.dp(36), context.dp(20), context.dp(36), context.dp(18))
+        }
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(
+            context.makeText(
+                "ИТОГИ РАУНДА ${state.roundIndex + 1} ИЗ ${state.config.rounds}",
+                28f,
+                Palette.TEXT,
+                bold = true
+            ),
+            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+        )
+        val themeName = state.roundTheme ?: state.rounds.getOrNull(state.roundIndex)?.themeTitle ?: "—"
+        header.addView(
+            context.makeText("Тема: $themeName", 20f, Palette.ACCENT, bold = true),
+            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
+        )
+        column.addView(header, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+
+        val rows = state.roundResults.orEmpty()
+        val scroll = ScrollView(context).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isFillViewport = false
+        }
+        scroll.addView(
+            buildStandingsBlock(rows, showRoundColumn = true),
+            FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+        )
+        column.addView(
+            scroll,
+            LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = context.dp(10) }
+        )
+
+        val isLastRound = state.roundIndex + 1 >= state.config.rounds
+        val continueButton = TvButton(
+            context,
+            if (isLastRound) "Показать итоги" else "Следующий раунд"
+        ) { callbacks.onContinue() }
+        continueButton.minimumWidth = context.dp(320)
+        column.addView(
+            continueButton,
+            LinearLayout.LayoutParams(WRAP_CONTENT, context.dp(52)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = context.dp(10)
+            }
+        )
+        column.addView(
+            context.makeText("OK — продолжить", 16f, Palette.MUTED, gravity = Gravity.CENTER),
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(4) }
+        )
+        return BuiltScreen(column, continueButton)
+    }
+
+    // ------------------------------------------------------------------ final
+
+    private fun buildFinal(state: GameStateSnapshot): BuiltScreen {
+        val column = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(context.dp(36), context.dp(20), context.dp(36), context.dp(18))
+        }
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(
+            context.makeText("ИТОГИ ИГРЫ", 28f, Palette.TEXT, bold = true),
+            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+        )
+        header.addView(
+            context.makeText(
+                "${state.config.rounds} ${plural(state.config.rounds, "раунд", "раунда", "раундов")} · " +
+                    "${state.config.rounds * state.config.questionsPerRound} вопросов",
+                18f,
+                Palette.SECONDARY
+            )
+        )
+        column.addView(header, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+
+        val contentRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        column.addView(
+            contentRow,
+            LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = context.dp(10) }
+        )
+
+        val results = state.finalResults.orEmpty()
+        val winner = results.firstOrNull()
+
+        // ---- left: winner
+        val leftCard = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = context.gradientBackground(
+                intArrayOf(Palette.HERO_START, Palette.HERO_END),
+                radiusDp = 22f,
+                strokeColor = Color.argb(41, 170, 200, 255),
+                strokeDp = 1f
+            )
+            setPadding(context.dp(20), context.dp(18), context.dp(20), context.dp(14))
+        }
+        contentRow.addView(leftCard, LinearLayout.LayoutParams(0, MATCH_PARENT, 0.38f))
+
+        leftCard.addView(
+            context.makeText("ПОБЕДИТЕЛЬ", 18f, Palette.ACCENT, bold = true, letterSpacing = 0.08f)
+        )
+        val winnerName = context.makeText(
+            winner?.name ?: "—",
+            42f,
+            Palette.TEXT,
+            bold = true
+        )
+        winnerName.maxLines = 2
+        winnerName.ellipsize = TextUtils.TruncateAt.END
+        winnerName.setAutoSizeTextTypeUniformWithConfiguration(24, 42, 1, TypedValue.COMPLEX_UNIT_SP)
+        leftCard.addView(
+            winnerName,
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(8) }
+        )
+        if (winner != null) {
+            leftCard.addView(
+                context.makeText(
+                    "${formatScore(winner.score)} ${plural(winner.score, "очко", "очка", "очков")}",
+                    26f,
+                    Palette.ACCENT,
+                    bold = true
+                ),
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(6) }
+            )
+            val totalQuestions = state.config.rounds * state.config.questionsPerRound
+            leftCard.addView(
+                context.makeText(
+                    "Верных ответов: ${winner.correctCount} из $totalQuestions",
+                    18f,
+                    Palette.MUTED
+                ),
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(4) }
+            )
+            for (runnerUp in results.drop(1).take(2)) {
+                val line = context.makeText(
+                    "${runnerUp.place} место — ${runnerUp.name} · ${formatScore(runnerUp.score)}",
+                    17f,
+                    Palette.MUTED
+                )
+                line.maxLines = 1
+                line.ellipsize = TextUtils.TruncateAt.END
+                leftCard.addView(
+                    line,
+                    LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(4) }
+                )
+            }
+        }
+        leftCard.addView(View(context), LinearLayout.LayoutParams(1, 0, 1f))
+
+        val againButton = TvButton(context, "Сыграть ещё") { callbacks.onContinue() }
+        leftCard.addView(
+            againButton,
+            LinearLayout.LayoutParams(MATCH_PARENT, context.dp(52))
+        )
+        leftCard.addView(
+            context.makeText("OK — вернуться в лобби", 15f, Palette.MUTED, gravity = Gravity.CENTER),
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(6) }
+        )
+
+        // ---- right: full standings
+        val rightCard = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = context.roundedBackground(Palette.CARD, 22f, Palette.BORDER, 1f)
+            setPadding(context.dp(16), context.dp(14), context.dp(16), context.dp(12))
+        }
+        contentRow.addView(
+            rightCard,
+            LinearLayout.LayoutParams(0, MATCH_PARENT, 0.62f).apply { marginStart = context.dp(16) }
+        )
+        rightCard.addView(
+            context.makeText("ОБЩИЙ СЧЁТ", 18f, Palette.ACCENT, bold = true, letterSpacing = 0.08f)
+        )
+        val scroll = ScrollView(context).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isFillViewport = false
+        }
+        scroll.addView(
+            buildStandingsBlock(results, showRoundColumn = false),
+            FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+        )
+        rightCard.addView(
+            scroll,
+            LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = context.dp(6) }
+        )
+
+        return BuiltScreen(column, againButton)
+    }
+
+    // ----------------------------------------------------------------- tables
+
+    private fun buildStandingsBlock(rows: List<StandingDto>, showRoundColumn: Boolean): View {
+        val block = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val compact = rows.size >= 10
+        val textSp = if (compact) 18f else 20f
+        val vPad = context.dp(if (compact) 2 else 4)
+
+        val columns: List<TableColumn>
+        val headerValues: List<String>
+        if (showRoundColumn) {
+            columns = listOf(
+                TableColumn(0.65f, Gravity.CENTER),
+                TableColumn(3.05f, Gravity.START, ellipsize = true, bold = true, isName = true),
+                TableColumn(1.25f, Gravity.END),
+                TableColumn(1.35f, Gravity.END, bold = true),
+                TableColumn(1.1f, Gravity.END)
+            )
+            headerValues = listOf("№", "Игрок", "Раунд", "Всего", "Верных")
+        } else {
+            columns = listOf(
+                TableColumn(0.7f, Gravity.CENTER),
+                TableColumn(3.35f, Gravity.START, ellipsize = true, bold = true, isName = true),
+                TableColumn(1.55f, Gravity.END, bold = true),
+                TableColumn(1.25f, Gravity.END)
+            )
+            headerValues = listOf("№", "Игрок", "Очки", "Верных")
+        }
+
+        block.addView(
+            buildTableRow(
+                values = headerValues,
+                columns = columns,
+                fontSizeSp = 14f,
+                verticalPaddingPx = context.dp(4),
+                background = null,
+                defaultColor = Palette.MUTED,
+                overrideColors = null
+            )
+        )
+
+        rows.forEachIndexed { index, standing ->
+            val values = if (showRoundColumn) {
+                listOf(
+                    standing.place.toString(),
+                    standing.name,
+                    formatScore(standing.roundScore),
+                    formatScore(standing.score),
+                    standing.correctCount.toString()
+                )
+            } else {
+                listOf(
+                    standing.place.toString(),
+                    standing.name,
+                    formatScore(standing.score),
+                    standing.correctCount.toString()
+                )
+            }
+            val colors = MutableList(values.size) { Palette.TEXT }
+            colors[0] = if (standing.place == 1) Palette.ACCENT else Palette.MUTED
+            if (showRoundColumn) {
+                colors[3] = Palette.ACCENT
+            } else {
+                colors[2] = Palette.ACCENT
+            }
+            val rowBackground = context.roundedBackground(
+                if (index % 2 == 0) Palette.CARD_2 else Color.parseColor("#14243F"),
+                10f
+            )
+            block.addView(
+                buildTableRow(
+                    values = values,
+                    columns = columns,
+                    fontSizeSp = textSp,
+                    verticalPaddingPx = vPad,
+                    background = rowBackground,
+                    defaultColor = Palette.TEXT,
+                    overrideColors = colors
+                ),
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                    topMargin = context.dp(2)
+                }
+            )
+        }
+        return block
+    }
+
+    private fun buildTableRow(
+        values: List<String>,
+        columns: List<TableColumn>,
+        fontSizeSp: Float,
+        verticalPaddingPx: Int,
+        background: android.graphics.drawable.GradientDrawable?,
+        defaultColor: Int,
+        overrideColors: List<Int>?
+    ): LinearLayout {
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            if (background != null) setBackground(background)
+            setPadding(context.dp(10), verticalPaddingPx, context.dp(10), verticalPaddingPx)
+        }
+        for (i in columns.indices) {
+            val column = columns[i]
+            val cell = context.makeText(
+                values.getOrElse(i) { "" },
+                fontSizeSp,
+                overrideColors?.getOrNull(i) ?: defaultColor,
+                bold = column.bold,
+                gravity = column.gravity
+            )
+            cell.maxLines = 1
+            if (column.ellipsize) cell.ellipsize = TextUtils.TruncateAt.END
+            row.addView(cell, LinearLayout.LayoutParams(0, WRAP_CONTENT, column.weight))
+        }
+        return row
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private fun makeProgressBar(): ProgressBar {
+        return ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 1000
+            progress = 1000
+            progressTintList = ColorStateList.valueOf(Palette.ACCENT)
+            progressBackgroundTintList = ColorStateList.valueOf(Palette.TRACK)
+        }
+    }
+
+    private fun secondsCeil(ms: Long): Int = ceil(ms / 1000.0).toInt().coerceAtLeast(0)
+
+    private fun formatScore(value: Int): String {
+        val grouped = String.format(Locale.US, "%,d", value)
+        return grouped.replace(',', '\u00A0')
+    }
+
+    private fun plural(number: Int, one: String, few: String, many: String): String {
+        val mod10 = number % 10
+        val mod100 = number % 100
+        return when {
+            mod10 == 1 && mod100 != 11 -> one
+            mod10 in 2..4 && mod100 !in 12..14 -> few
+            else -> many
+        }
+    }
+
+    private companion object {
+        const val MATCH_PARENT = ViewGroup.LayoutParams.MATCH_PARENT
+        const val WRAP_CONTENT = ViewGroup.LayoutParams.WRAP_CONTENT
+    }
+}

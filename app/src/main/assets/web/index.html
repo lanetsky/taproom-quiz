@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1830">
+  <meta name="format-detection" content="telephone=no">
+  <title>Taproom Quiz</title>
+  <link rel="stylesheet" href="/style.css?v=3">
+</head>
+<body>
+  <div id="app">
+    <section id="join-screen" class="screen join-screen">
+      <div class="join-inner">
+        <header class="brand">
+          <div class="brand-eyebrow">Игра для всей компании</div>
+          <h1 class="brand-title">Taproom <em>Quiz</em></h1>
+          <p class="brand-sub">Отвечайте на вопросы с телефона — телевизор покажет вопрос, таймер и общий счёт.</p>
+        </header>
+
+        <form id="join-form" class="card join-card" autocomplete="off" novalidate>
+          <label class="label" for="name-input">Ваше имя</label>
+          <input
+            id="name-input"
+            class="input"
+            type="text"
+            name="name"
+            maxlength="24"
+            placeholder="Например, Аня"
+            autocomplete="nickname"
+            autocapitalize="words"
+            enterkeyhint="go"
+            aria-describedby="join-status"
+          >
+          <button id="join-btn" class="btn btn-primary btn-block" type="submit">Войти в игру</button>
+          <p id="join-status" class="form-status" role="status" aria-live="polite"></p>
+        </form>
+
+        <p class="join-hint">Телефон и телевизор должны быть в одной Wi‑Fi сети.</p>
+      </div>
+    </section>
+
+    <section id="game-screen" class="screen game-screen hidden">
+      <div class="game-inner">
+        <header class="topbar">
+          <div class="topbar-brand">Taproom <em>Quiz</em></div>
+          <div id="topbar-round" class="pill-tag">Лобби</div>
+        </header>
+
+        <div class="player-bar">
+          <span class="player-label">Игрок</span>
+          <span id="player-name" class="player-name"></span>
+          <span id="player-score" class="score-chip">0 очков</span>
+        </div>
+
+        <div id="conn-banner" class="conn-banner hidden" role="status" aria-live="assertive">
+          Связь с телевизором потеряна. Переподключаемся…
+        </div>
+
+        <main id="game-content" class="game-content" aria-live="polite"></main>
+      </div>
+    </section>
+  </div>
+
+  <script src="/app.js?v=3"></script>
+</body>
+</html>
