@@ -2,7 +2,9 @@
   'use strict';
 
   var LETTERS = ['А', 'Б', 'В', 'Г'];
-  var OPTION_COLORS = ['#EBA83C', '#63B3E8', '#E8669A', '#5FCB8B'];
+  // Keep in sync with Palette.OPTION_COLORS in the TV app: amber, indigo-blue,
+  // pink, emerald — four clearly different colours on both screens.
+  var OPTION_COLORS = ['#EBA83C', '#5C8DFF', '#E8669A', '#3FCB7A'];
   var KEY_NAME = 'tq_name';
   var KEY_TOKEN = 'tq_token';
   var KEY_AUTOCONNECT = 'tq_autoconnect';
@@ -1026,7 +1028,7 @@
       button.type = 'button';
       button.dataset.index = String(index);
       var key = el('span', 'answer-key', LETTERS[index] || String(index + 1));
-      key.style.background = OPTION_COLORS[index] || '#63B3E8';
+      key.style.background = OPTION_COLORS[index] || '#5C8DFF';
       append(button, key, el('span', 'answer-text', text));
       button.addEventListener('click', function () { submitAnswer(index); });
       answers.appendChild(button);
@@ -1144,7 +1146,7 @@
       var cls = 'reveal-item' + (isCorrect ? ' is-correct' : isMine ? ' is-wrong' : ' is-dim');
       var item = el('div', cls);
       var key = el('span', 'answer-key', LETTERS[index] || String(index + 1));
-      key.style.background = OPTION_COLORS[index] || '#63B3E8';
+      key.style.background = OPTION_COLORS[index] || '#5C8DFF';
       append(item, key, el('span', 'answer-text', text));
       if (isCorrect) {
         item.appendChild(el('span', 'reveal-tag', isMine ? 'ваш ответ · верно' : 'верно'));

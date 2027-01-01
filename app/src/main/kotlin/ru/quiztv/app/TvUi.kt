@@ -51,11 +51,14 @@ object Palette {
     val RED: Int = Color.parseColor("#F0737A")
     val RED_BG: Int = Color.parseColor("#3A1E2A")
 
+    // Four clearly distinct hues (amber / indigo-blue / pink / emerald):
+    // the previous pastel blue and mint green looked almost the same on TV
+    // panels. The same values are used by the phone web app.
     val OPTION_COLORS: IntArray = intArrayOf(
         Color.parseColor("#EBA83C"),
-        Color.parseColor("#63B3E8"),
+        Color.parseColor("#5C8DFF"),
         Color.parseColor("#E8669A"),
-        Color.parseColor("#5FCB8B")
+        Color.parseColor("#3FCB7A")
     )
 
     val OPTION_LETTERS: Array<String> = arrayOf("А", "Б", "В", "Г")
