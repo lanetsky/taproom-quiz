@@ -39,6 +39,9 @@ object Palette {
     val ACCENT_LIGHT: Int = Color.parseColor("#F2B75B")
     val ACCENT_SOFT: Int = Color.argb(33, 235, 168, 60)
     val ACCENT_LINE: Int = Color.argb(122, 235, 168, 60)
+    // Bright warm-white fill of a focused TV button/card.
+    val FOCUS_BG: Int = Color.parseColor("#FFF3D8")
+    val FOCUS_CARD_BG: Int = Color.parseColor("#274A7E")
     val ACCENT_2: Int = Color.parseColor("#63B3E8")
     val BLUE_SOFT: Int = Color.argb(36, 99, 179, 232)
     val DARK_TEXT: Int = Color.parseColor("#1B1206")
@@ -186,17 +189,17 @@ class TvButton(
             0
         )
 
+        // Unmistakable focus state used by every button: the focused button
+        // becomes a bright warm-white plate with a thick amber border and dark
+        // text. It cannot be confused with an unfocused primary (amber) button
+        // or with an unfocused secondary (dark) button. No scaling is used, so
+        // a button near the screen edge never grows outside the TV safe area.
+        val focusBackground = context.roundedBackground(Palette.FOCUS_BG, 14f, Palette.ACCENT, 4f)
         if (style == TvButtonStyle.PRIMARY) {
             setTextColor(Palette.DARK_TEXT)
             enabledBackground = StateListDrawable().apply {
-                addState(
-                    intArrayOf(android.R.attr.state_pressed),
-                    context.roundedBackground(Palette.ACCENT_LIGHT, 14f, Color.WHITE, 2.5f)
-                )
-                addState(
-                    intArrayOf(android.R.attr.state_focused),
-                    context.roundedBackground(Palette.ACCENT_LIGHT, 14f, Color.WHITE, 2.5f)
-                )
+                addState(intArrayOf(android.R.attr.state_pressed), focusBackground)
+                addState(intArrayOf(android.R.attr.state_focused), focusBackground)
                 addState(intArrayOf(), context.roundedBackground(Palette.ACCENT, 14f))
             }
             disabledBackground = context.roundedBackground(Palette.DISABLED, 14f)
@@ -208,18 +211,12 @@ class TvButton(
                         intArrayOf(android.R.attr.state_pressed),
                         intArrayOf()
                     ),
-                    intArrayOf(Palette.TEXT, Palette.TEXT, Palette.ACCENT_LIGHT)
+                    intArrayOf(Palette.DARK_TEXT, Palette.DARK_TEXT, Palette.ACCENT_LIGHT)
                 )
             )
             enabledBackground = StateListDrawable().apply {
-                addState(
-                    intArrayOf(android.R.attr.state_pressed),
-                    context.roundedBackground(Palette.ACCENT_SOFT, 14f, Palette.ACCENT, 2.5f)
-                )
-                addState(
-                    intArrayOf(android.R.attr.state_focused),
-                    context.roundedBackground(Palette.ACCENT_SOFT, 14f, Palette.ACCENT, 2.5f)
-                )
+                addState(intArrayOf(android.R.attr.state_pressed), focusBackground)
+                addState(intArrayOf(android.R.attr.state_focused), focusBackground)
                 addState(
                     intArrayOf(),
                     context.roundedBackground(Palette.CARD_2, 14f, Palette.BORDER_LIGHT, 1.5f)
@@ -230,9 +227,6 @@ class TvButton(
 
         background = enabledBackground
         setOnClickListener { if (enabledState) onClick() }
-        // No scale animation on focus: on TVs with overscan a button sitting
-        // near the screen edge (e.g. "Обновления" in the lobby) would grow
-        // past the visible area when focused. The bright focus ring is enough.
     }
 
     fun setEnabledState(enabled: Boolean) {
@@ -270,11 +264,11 @@ class TvSelectableCard(
         background = StateListDrawable().apply {
             addState(
                 intArrayOf(android.R.attr.state_pressed),
-                context.roundedBackground(Palette.ACCENT_SOFT, 16f, Palette.ACCENT, 2.5f)
+                context.roundedBackground(Palette.FOCUS_CARD_BG, 16f, Palette.ACCENT_LIGHT, 4f)
             )
             addState(
                 intArrayOf(android.R.attr.state_focused),
-                context.roundedBackground(Palette.ACCENT_SOFT, 16f, Palette.ACCENT, 2.5f)
+                context.roundedBackground(Palette.FOCUS_CARD_BG, 16f, Palette.ACCENT_LIGHT, 4f)
             )
             addState(
                 intArrayOf(),

@@ -1543,7 +1543,7 @@ class TvRenderer(
             background = StateListDrawable().apply {
                 addState(
                     intArrayOf(android.R.attr.state_focused),
-                    context.roundedBackground(Palette.CARD_2, 14f, Palette.ACCENT, 2f)
+                    context.roundedBackground(Palette.FOCUS_CARD_BG, 14f, Palette.ACCENT_LIGHT, 4f)
                 )
                 addState(
                     intArrayOf(),
@@ -1818,11 +1818,11 @@ class TvRenderer(
                 background = StateListDrawable().apply {
                     addState(
                         intArrayOf(android.R.attr.state_pressed),
-                        context.roundedBackground(Palette.ACCENT_SOFT, 10f, Palette.ACCENT, 2f)
+                        context.roundedBackground(Palette.FOCUS_CARD_BG, 10f, Palette.ACCENT_LIGHT, 4f)
                     )
                     addState(
                         intArrayOf(android.R.attr.state_focused),
-                        context.roundedBackground(Palette.ACCENT_SOFT, 10f, Palette.ACCENT, 2f)
+                        context.roundedBackground(Palette.FOCUS_CARD_BG, 10f, Palette.ACCENT_LIGHT, 4f)
                     )
                     addState(intArrayOf(), defaultRowBackground)
                 }

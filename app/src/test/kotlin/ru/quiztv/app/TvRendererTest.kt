@@ -641,4 +641,37 @@ class TvRendererTest {
             assertTrue("$label is outside the narrow screen: $b", b.left >= safeLeft && b.right <= safeRight && b.bottom <= renderer.rootView.height)
         }
     }
+
+    @Test
+    fun `focused buttons and cards are clearly highlighted without scaling`() {
+        val context = RuntimeEnvironment.getApplication()
+        context.setTheme(R.style.AppTheme)
+        val focused = intArrayOf(android.R.attr.state_focused)
+
+        // Secondary button: unfocused text is accent, focused text turns dark on a bright plate.
+        val secondary = TvButton(context, "Обновления", style = TvButtonStyle.SECONDARY) {}
+        assertEquals(Palette.ACCENT_LIGHT, secondary.textColors.getColorForState(intArrayOf(), 0))
+        assertEquals(Palette.DARK_TEXT, secondary.textColors.getColorForState(focused, 0))
+
+        // Both button styles are stateful (focused drawable differs from the default one).
+        listOf(
+            TvButton(context, "Начать игру") {},
+            secondary
+        ).forEach { btn ->
+            assertTrue("Button background must be stateful", btn.background.isStateful)
+            btn.background.setState(intArrayOf())
+            val defaultDrawable = btn.background.current
+            btn.background.setState(focused)
+            val focusedDrawable = btn.background.current
+            assertTrue("Focused button must look different from an unfocused one", defaultDrawable !== focusedDrawable)
+            assertFalse("Focused button must not scale", btn.scaleX != 1f || btn.scaleY != 1f)
+        }
+
+        val card = TvSelectableCard(context, "Микс", "3 темы") {}
+        assertTrue(card.background.isStateful)
+        card.background.setState(intArrayOf())
+        val cardDefault = card.background.current
+        card.background.setState(focused)
+        assertTrue(card.background.current !== cardDefault)
+    }
 }
