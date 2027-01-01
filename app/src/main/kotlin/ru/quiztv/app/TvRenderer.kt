@@ -406,12 +406,15 @@ class TvRenderer(
             }
         )
         column.addView(titleRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        val modeHint = context.makeText(
+            "«Микс» — 3 разные случайные темы. Или выберите тему — все 3 раунда по ней.\n" +
+                "Каждая игра: 3 раунда × 5 вопросов · 15 вопросов · 30 секунд на вопрос.",
+            if (compact) 14f else 16f,
+            Palette.SECONDARY
+        )
+        modeHint.setLineSpacing(0f, 1.12f)
         column.addView(
-            context.makeText(
-                "«Микс» — 3 разные случайные темы. Или выберите тему — все 3 раунда будут по ней.",
-                if (compact) 15f else 17f,
-                Palette.SECONDARY
-            ),
+            modeHint,
             LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(4) }
         )
 
@@ -453,10 +456,12 @@ class TvRenderer(
                     val vertical = context.dp(4)
                     lp.setMargins(horizontal, vertical, horizontal, vertical)
                     if (theme != null) {
+                        // Just the theme name: the game format is explained
+                        // once above, not repeated on every card.
                         val card = TvSelectableCard(
                             context,
                             theme.title,
-                            "3 раунда · 15 вопросов"
+                            null
                         ) { callbacks.onSelectMode(GameMode.SingleTheme(theme.id)) }
                         row.addView(card, lp)
                     } else {

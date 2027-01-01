@@ -930,11 +930,10 @@
     button.type = 'button';
     button.disabled = hostStartPending;
     var textWrap = el('span', 'mode-option-text');
-    append(
-      textWrap,
-      el('span', 'mode-option-title', title),
-      el('span', 'mode-option-sub', subtitle)
-    );
+    textWrap.appendChild(el('span', 'mode-option-title', title));
+    if (subtitle) {
+      textWrap.appendChild(el('span', 'mode-option-sub', subtitle));
+    }
     button.appendChild(textWrap);
     button.addEventListener('click', function () {
       startGameFromPhone(themeId);
@@ -953,12 +952,21 @@
       el('h2', 'section-title', 'Выберите режим')
     );
     view.appendChild(head);
+    // The game format is explained once here, not repeated on every theme.
+    view.appendChild(
+      el(
+        'p',
+        'mode-hint',
+        s.config.rounds + ' раунда × ' + s.config.questionsPerRound + ' вопросов · ' +
+          totalQuestions + ' ' + plural(totalQuestions, 'вопрос', 'вопроса', 'вопросов') +
+          ' · ' + Math.round(s.config.questionDurationMs / 1000) + ' секунд на вопрос'
+      )
+    );
     view.appendChild(
       buildModeButton(
         null,
         'Микс',
-        s.config.rounds + ' разные случайные темы · ' + totalQuestions + ' ' +
-          plural(totalQuestions, 'вопрос', 'вопроса', 'вопросов')
+        s.config.rounds + ' разные случайные темы'
       )
     );
 
@@ -968,8 +976,7 @@
         buildModeButton(
           theme.id,
           theme.title,
-          s.config.rounds + ' раунда · ' + totalQuestions + ' ' +
-            plural(totalQuestions, 'вопрос', 'вопроса', 'вопросов')
+          ''
         )
       );
     });

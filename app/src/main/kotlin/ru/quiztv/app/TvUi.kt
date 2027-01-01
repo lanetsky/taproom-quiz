@@ -245,11 +245,10 @@ class TvButton(
 class TvSelectableCard(
     context: Context,
     title: String,
-    subtitle: String,
+    subtitle: String?,
     onClick: () -> Unit
 ) : LinearLayout(context) {
     private val titleView: TextView
-    private val subtitleView: TextView
 
     init {
         orientation = VERTICAL
@@ -272,22 +271,31 @@ class TvSelectableCard(
                 context.roundedBackground(Palette.CARD, 16f, Palette.BORDER, 1.5f)
             )
         }
-        minimumHeight = context.dp(76)
-        titleView = context.makeText(title, 22f, Palette.TEXT, bold = true, weight = 720)
+        val subtitleText = subtitle?.trim().orEmpty()
+        minimumHeight = context.dp(if (subtitleText.isEmpty()) 58 else 76)
+        titleView = context.makeText(
+            title,
+            if (subtitleText.isEmpty()) 23f else 22f,
+            Palette.TEXT,
+            bold = true,
+            weight = 720
+        )
         titleView.maxLines = 2
         titleView.ellipsize = TextUtils.TruncateAt.END
-        titleView.setAutoSizeTextTypeUniformWithConfiguration(15, 22, 1, TypedValue.COMPLEX_UNIT_SP)
-        subtitleView = context.makeText(subtitle, 14f, Palette.SECONDARY, weight = 450)
-        subtitleView.maxLines = 2
-        subtitleView.ellipsize = TextUtils.TruncateAt.END
-        subtitleView.setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, TypedValue.COMPLEX_UNIT_SP)
+        titleView.setAutoSizeTextTypeUniformWithConfiguration(15, 26, 1, TypedValue.COMPLEX_UNIT_SP)
         addView(titleView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        addView(
-            subtitleView,
-            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-                topMargin = context.dp(4)
-            }
-        )
+        if (subtitleText.isNotEmpty()) {
+            val subtitleView = context.makeText(subtitleText, 14f, Palette.SECONDARY, weight = 450)
+            subtitleView.maxLines = 2
+            subtitleView.ellipsize = TextUtils.TruncateAt.END
+            subtitleView.setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, TypedValue.COMPLEX_UNIT_SP)
+            addView(
+                subtitleView,
+                LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = context.dp(4)
+                }
+            )
+        }
         setOnClickListener { onClick() }
         // Focus is shown by the amber border without scaling, so tiles never
         // grow outside the TV safe area.

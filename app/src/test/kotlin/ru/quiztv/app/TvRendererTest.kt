@@ -489,8 +489,9 @@ class TvRendererTest {
         themes.forEach { theme ->
             assertTrue("Theme tile missing: ${theme.title}", texts.any { it == theme.title })
         }
-        // The TV card shows the game size, not the size of the whole bank.
-        assertEquals(7, texts.count { it == "3 раунда · 15 вопросов" })
+        // The game format is explained once above, not repeated on every theme card.
+        assertEquals(0, texts.count { it == "3 раунда · 15 вопросов" })
+        assertTrue(texts.any { it.contains("3 раунда × 5 вопросов") && it.contains("15 вопросов") && it.contains("30 секунд на вопрос") })
         assertTrue(texts.none { it.contains("60 вопросов") || it.contains("100 вопросов") || it.contains("112 вопросов") })
         assertTrue(texts.any { it.contains("«Назад» — вернуться в лобби") })
     }
