@@ -198,36 +198,29 @@ class TvButton(
         // text. It cannot be confused with an unfocused primary (amber) button
         // or with an unfocused secondary (dark) button. No scaling is used, so
         // a button near the screen edge never grows outside the TV safe area.
+        // Only the focused button is bright. Every unfocused button — primary
+        // or secondary — is the same calm dark plate with a thin border, so no
+        // button "burns" with its own colour while focus is on another one.
         val focusBackground = context.roundedBackground(Palette.FOCUS_BG, 14f, Palette.ACCENT, 5f)
-        if (style == TvButtonStyle.PRIMARY) {
-            setTextColor(Palette.DARK_TEXT)
-            enabledBackground = StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_pressed), focusBackground)
-                addState(intArrayOf(android.R.attr.state_focused), focusBackground)
-                addState(intArrayOf(), context.roundedBackground(Palette.PRIMARY_IDLE, 14f))
-            }
-            disabledBackground = context.roundedBackground(Palette.DISABLED, 14f)
-        } else {
-            setTextColor(
-                ColorStateList(
-                    arrayOf(
-                        intArrayOf(android.R.attr.state_focused),
-                        intArrayOf(android.R.attr.state_pressed),
-                        intArrayOf()
-                    ),
-                    intArrayOf(Palette.DARK_TEXT, Palette.DARK_TEXT, Palette.ACCENT_LIGHT)
-                )
+        setTextColor(
+            ColorStateList(
+                arrayOf(
+                    intArrayOf(android.R.attr.state_focused),
+                    intArrayOf(android.R.attr.state_pressed),
+                    intArrayOf()
+                ),
+                intArrayOf(Palette.DARK_TEXT, Palette.DARK_TEXT, Palette.ACCENT_LIGHT)
             )
-            enabledBackground = StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_pressed), focusBackground)
-                addState(intArrayOf(android.R.attr.state_focused), focusBackground)
-                addState(
-                    intArrayOf(),
-                    context.roundedBackground(Palette.CARD_2, 14f, Palette.BORDER_LIGHT, 1.5f)
-                )
-            }
-            disabledBackground = context.roundedBackground(Palette.CARD_3, 14f, Palette.BORDER, 1f)
+        )
+        enabledBackground = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), focusBackground)
+            addState(intArrayOf(android.R.attr.state_focused), focusBackground)
+            addState(
+                intArrayOf(),
+                context.roundedBackground(Palette.CARD_2, 14f, Palette.BORDER_LIGHT, 1.5f)
+            )
         }
+        disabledBackground = context.roundedBackground(Palette.CARD_3, 14f, Palette.BORDER, 1f)
 
         background = enabledBackground
         setOnClickListener { if (enabledState) onClick() }
