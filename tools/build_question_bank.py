@@ -530,7 +530,24 @@ def add_music(builder: ThemeBuilder):
             performer_id = f"music-wd-{qid}-performer"
             year_label = "вышла"
         else:
-            year_text = f"В каком году вышел альбом «{title}»?"
+            # Album year questions name the performer(s) so the question is
+            # unambiguous and self-contained: «…альбом «X» (исполнитель — Y)?»
+            album_performers = [
+                p for p in f["performers"]
+                if normalize(p) not in ("различные исполнители", "various artists")
+            ]
+            # Only a single unambiguous performer is named: multi-performer
+            # lists can include session musicians or various-artists markers.
+            if len(album_performers) == 1:
+                performer_note = f"исполнитель — {album_performers[0]}"
+            else:
+                performer_note = ""
+            candidate_year_text = f"В каком году вышел альбом «{title}»"
+            if performer_note:
+                candidate_year_text += f" ({performer_note})"
+            year_text = candidate_year_text + "?"
+            if len(year_text) > 170:
+                year_text = candidate_year_text.split(" (")[0] + "?"
             performer_text = f"Кто выпустил альбом «{title}»?"
             year_id = f"music-wd-{qid}-year"
             performer_id = f"music-wd-{qid}-performer"

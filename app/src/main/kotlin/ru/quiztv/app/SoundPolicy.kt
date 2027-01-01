@@ -18,6 +18,9 @@ enum class QuizSound {
  */
 data class SoundCue(val sound: QuizSound, val rate: Float = 1f)
 
+/** What the background music should do for the current state. */
+enum class BackgroundMusicAction { START, PAUSE, STOP }
+
 /**
  * Decides which TV sounds follow from state changes and countdown samples.
  * Pure Kotlin (no Android audio APIs) so the whole timing policy is covered
@@ -87,6 +90,18 @@ class SoundPolicy {
             else -> tickKey = null
         }
         return cues
+    }
+
+    /**
+     * Background music plays only while a question is active: it keeps
+     * playing through the answer updates of the same question, pauses with
+     * the pause screen (resuming in place) and rewinds for everything else.
+     */
+    fun backgroundAction(state: GameStateSnapshot?): BackgroundMusicAction = when {
+        state == null -> BackgroundMusicAction.STOP
+        state.phase != Phase.QUESTION -> BackgroundMusicAction.STOP
+        state.paused -> BackgroundMusicAction.PAUSE
+        else -> BackgroundMusicAction.START
     }
 
     /**

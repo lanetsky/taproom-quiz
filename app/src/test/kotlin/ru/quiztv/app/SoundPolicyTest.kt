@@ -208,6 +208,23 @@ class SoundPolicyTest {
     }
 
     @Test
+    fun `background music plays only during an active question`() {
+        val policy = SoundPolicy()
+        assertEquals(BackgroundMusicAction.STOP, policy.backgroundAction(null))
+        assertEquals(BackgroundMusicAction.STOP, policy.backgroundAction(snapshot(Phase.LOBBY)))
+        assertEquals(BackgroundMusicAction.STOP, policy.backgroundAction(snapshot(Phase.ROUND_INTRO)))
+        assertEquals(BackgroundMusicAction.START, policy.backgroundAction(snapshot(Phase.QUESTION)))
+        assertEquals(
+            BackgroundMusicAction.PAUSE,
+            policy.backgroundAction(snapshot(Phase.QUESTION, paused = true))
+        )
+        assertEquals(BackgroundMusicAction.START, policy.backgroundAction(snapshot(Phase.QUESTION, version = 2)))
+        assertEquals(BackgroundMusicAction.STOP, policy.backgroundAction(snapshot(Phase.REVEAL)))
+        assertEquals(BackgroundMusicAction.STOP, policy.backgroundAction(snapshot(Phase.ROUND_RESULT)))
+        assertEquals(BackgroundMusicAction.STOP, policy.backgroundAction(snapshot(Phase.FINAL)))
+    }
+
+    @Test
     fun `new question resets tick cursor rate and time up state`() {
         val policy = SoundPolicy()
         policy.onState(snapshot(Phase.QUESTION, questionIndex = 0))

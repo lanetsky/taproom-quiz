@@ -232,6 +232,7 @@ class MainActivity : Activity() {
         super.onResume()
         foreground = true
         resumeInstallAfterPermissionIfNeeded()
+        applyBackgroundMusic(currentState)
     }
 
     override fun onPause() {
@@ -534,6 +535,7 @@ class MainActivity : Activity() {
             Log.e(TAG, "onStateChanged failed", t)
         }
         playCues(soundPolicy.onState(state))
+        applyBackgroundMusic(state)
     }
 
     private fun toggleSound() {
@@ -554,6 +556,22 @@ class MainActivity : Activity() {
         val state = currentState
         if (state != null && state.phase == Phase.LOBBY && !modeSelectOpen) {
             renderer.render(state, joinUrl, updateLabel, soundsEnabled)
+        }
+        applyBackgroundMusic(state)
+    }
+
+    /**
+     * Background music follows the phase: loops during an active question,
+     * fades out and pauses on the pause screen (resumes in place), and fades
+     * out and rewinds on reveal, results, intro and lobby.
+     */
+    private fun applyBackgroundMusic(state: GameStateSnapshot?) {
+        val player = sounds ?: return
+        if (!soundsEnabled || !foreground) return
+        when (soundPolicy.backgroundAction(state)) {
+            BackgroundMusicAction.START -> player.startBackground()
+            BackgroundMusicAction.PAUSE -> player.pauseBackground()
+            BackgroundMusicAction.STOP -> player.stopBackground()
         }
     }
 
