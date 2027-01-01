@@ -651,11 +651,17 @@ class TvRendererTest {
         val focused = intArrayOf(android.R.attr.state_focused)
         val enabledFocused = intArrayOf(android.R.attr.state_enabled, android.R.attr.state_focused)
 
-        // Secondary button: unfocused text is accent, focused text turns dark on a bright plate.
+        // Secondary button: unfocused text is light (like the phone's secondary
+        // button), focused text turns dark on the bright white plate.
         val secondary = TvButton(context, "Обновления", style = TvButtonStyle.SECONDARY) {}
-        assertEquals(Palette.ACCENT_LIGHT, secondary.textColors.getColorForState(enabled, 0))
+        assertEquals(Palette.TEXT, secondary.textColors.getColorForState(enabled, 0))
         assertEquals(Palette.DARK_TEXT, secondary.textColors.getColorForState(enabledFocused, 0))
         assertEquals(Palette.MUTED, secondary.textColors.getColorForState(intArrayOf(), 0))
+
+        // Primary button: dark text on amber when idle, dark text on white when focused.
+        val primary = TvButton(context, "Начать игру") {}
+        assertEquals(Palette.DARK_TEXT, primary.textColors.getColorForState(enabled, 0))
+        assertEquals(Palette.DARK_TEXT, primary.textColors.getColorForState(enabledFocused, 0))
 
         // Both button styles are stateful (focused drawable differs from the default one).
         listOf(

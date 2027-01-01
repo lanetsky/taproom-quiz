@@ -193,15 +193,19 @@ class TvButton(
             0
         )
 
-        // Unmistakable focus state used by every button: the focused button
-        // becomes a bright warm-white plate with a thick amber border and dark
-        // text. It cannot be confused with an unfocused primary (amber) button
-        // or with an unfocused secondary (dark) button. No scaling is used, so
-        // a button near the screen edge never grows outside the TV safe area.
-        // Only the focused button is bright. Every unfocused button — primary
-        // or secondary — is the same calm dark plate with a thin border, so no
-        // button "burns" with its own colour while focus is on another one.
+        // Service buttons look exactly like on the phone: primary buttons are
+        // amber with dark text, secondary buttons are the dark card with a
+        // light border and light text. Focus is still unmistakable: the
+        // focused button becomes a pure-white plate with a thick amber border
+        // and dark text. No scaling is used, so a button near the screen edge
+        // never grows outside the TV safe area.
         val focusBackground = context.roundedBackground(Palette.FOCUS_BG, 14f, Palette.ACCENT, 5f)
+        val idleBackground = if (style == TvButtonStyle.PRIMARY) {
+            context.roundedBackground(Palette.ACCENT, 14f)
+        } else {
+            context.roundedBackground(Palette.CARD, 14f, Palette.BORDER_LIGHT, 1.5f)
+        }
+        val idleTextColor = if (style == TvButtonStyle.PRIMARY) Palette.DARK_TEXT else Palette.TEXT
         setTextColor(
             ColorStateList(
                 arrayOf(
@@ -210,16 +214,13 @@ class TvButton(
                     intArrayOf(android.R.attr.state_pressed),
                     intArrayOf()
                 ),
-                intArrayOf(Palette.MUTED, Palette.DARK_TEXT, Palette.DARK_TEXT, Palette.ACCENT_LIGHT)
+                intArrayOf(Palette.MUTED, Palette.DARK_TEXT, Palette.DARK_TEXT, idleTextColor)
             )
         )
         enabledBackground = StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed), focusBackground)
             addState(intArrayOf(android.R.attr.state_focused), focusBackground)
-            addState(
-                intArrayOf(),
-                context.roundedBackground(Palette.CARD_2, 14f, Palette.BORDER_LIGHT, 1.5f)
-            )
+            addState(intArrayOf(), idleBackground)
         }
         // Disabled buttons are transparent with a thin outline (no coloured
         // fill at all): in an empty lobby "Начать игру" looks clearly hollow
