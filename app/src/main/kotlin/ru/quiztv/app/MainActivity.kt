@@ -43,6 +43,12 @@ class MainActivity : Activity() {
     private val installer: ApkInstaller by lazy { ApkInstaller(this) }
     private val handler = Handler(Looper.getMainLooper())
 
+    // TV-only sound effects. The policy is pure Kotlin; QuizSounds wraps SoundPool.
+    private val soundPolicy = SoundPolicy()
+    private var sounds: QuizSounds? = null
+    private var soundsEnabled = true
+    private var foreground = true
+
     private var server: QuizServer? = null
     private var currentState: GameStateSnapshot? = null
     private var joinUrl: String? = null
@@ -108,7 +114,13 @@ class MainActivity : Activity() {
         override fun run() {
             if (destroyed) return
             try {
-                renderer.updateCountdown()
+                val remaining = renderer.updateCountdown()
+                val state = currentState
+                if (remaining >= 0L && state != null &&
+                    state.phase == Phase.QUESTION && !state.paused
+                ) {
+                    playCues(soundPolicy.onCountdown(remaining))
+                }
             } catch (t: Throwable) {
                 Log.e(TAG, "countdown tick failed", t)
             }
@@ -124,7 +136,7 @@ class MainActivity : Activity() {
                 if (state != null && state.phase == Phase.LOBBY && server != null && !modeSelectOpen) {
                     val changed = refreshJoinUrl()
                     if (changed) {
-                        renderer.render(state, joinUrl, updateLabel)
+                        renderer.render(state, joinUrl, updateLabel, soundsEnabled)
                     }
                 }
             } catch (t: Throwable) {
@@ -147,6 +159,14 @@ class MainActivity : Activity() {
 
         updateManager = UpdateManager(applicationContext, BuildConfig.UPDATE_REPO)
         registerInstallReceiver()
+        val soundPrefs = getSharedPreferences(SOUND_PREFS, MODE_PRIVATE)
+        soundsEnabled = soundPrefs.getBoolean(KEY_SOUND_ENABLED, true)
+        sounds = try {
+            QuizSounds(applicationContext)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Sounds are not available", t)
+            null
+        }
 
         renderer = TvRenderer(this, object : TvRenderer.Callbacks {
             override fun onStartGame() {
@@ -198,6 +218,10 @@ class MainActivity : Activity() {
             override fun onCheckUpdates() {
                 checkUpdates(manual = true)
             }
+
+            override fun onToggleSound() {
+                toggleSound()
+            }
         })
         setContentView(renderer.rootView)
         renderer.showStatus("Taproom Quiz", "Запуск игры…")
@@ -206,7 +230,18 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        foreground = true
         resumeInstallAfterPermissionIfNeeded()
+    }
+
+    override fun onPause() {
+        // No ticks or fanfares while the app is hidden (system dialogs, settings…).
+        foreground = false
+        try {
+            sounds?.stopAll()
+        } catch (_: Throwable) {
+        }
+        super.onPause()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -228,6 +263,11 @@ class MainActivity : Activity() {
         if (::updateManager.isInitialized) {
             updateManager.shutdown()
         }
+        try {
+            sounds?.release()
+        } catch (_: Throwable) {
+        }
+        sounds = null
         val srv = server
         server = null
         currentState = null
@@ -251,7 +291,7 @@ class MainActivity : Activity() {
             val state = currentState
             if (state != null && state.phase == Phase.LOBBY) {
                 refreshJoinUrl()
-                renderer.render(state, joinUrl, updateLabel)
+                renderer.render(state, joinUrl, updateLabel, soundsEnabled)
             }
             return
         }
@@ -272,6 +312,11 @@ class MainActivity : Activity() {
         destroyed = true
         handler.removeCallbacksAndMessages(null)
         releaseWifiLock()
+        try {
+            sounds?.release()
+        } catch (_: Throwable) {
+        }
+        sounds = null
         val srv = server
         server = null
         currentState = null
@@ -479,9 +524,48 @@ class MainActivity : Activity() {
             if (state.phase == Phase.LOBBY) {
                 refreshJoinUrl()
             }
-            renderer.render(state, if (state.phase == Phase.LOBBY) joinUrl else null, updateLabel)
+            renderer.render(
+                state,
+                if (state.phase == Phase.LOBBY) joinUrl else null,
+                updateLabel,
+                soundsEnabled
+            )
         } catch (t: Throwable) {
             Log.e(TAG, "onStateChanged failed", t)
+        }
+        playCues(soundPolicy.onState(state))
+    }
+
+    private fun toggleSound() {
+        soundsEnabled = !soundsEnabled
+        try {
+            getSharedPreferences(SOUND_PREFS, MODE_PRIVATE).edit()
+                .putBoolean(KEY_SOUND_ENABLED, soundsEnabled)
+                .apply()
+        } catch (t: Throwable) {
+            Log.w(TAG, "Cannot save sound preference", t)
+        }
+        if (!soundsEnabled) {
+            try {
+                sounds?.stopAll()
+            } catch (_: Throwable) {
+            }
+        }
+        val state = currentState
+        if (state != null && state.phase == Phase.LOBBY && !modeSelectOpen) {
+            renderer.render(state, joinUrl, updateLabel, soundsEnabled)
+        }
+    }
+
+    private fun playCues(cues: List<SoundCue>) {
+        if (cues.isEmpty() || !soundsEnabled || !foreground) return
+        val player = sounds ?: return
+        for (cue in cues) {
+            try {
+                player.play(cue)
+            } catch (t: Throwable) {
+                Log.w(TAG, "Sound playback failed", t)
+            }
         }
     }
 
@@ -592,7 +676,7 @@ class MainActivity : Activity() {
         updateLabel = label
         val state = currentState
         if (state != null && state.phase == Phase.LOBBY && !modeSelectOpen) {
-            renderer.render(state, joinUrl, updateLabel)
+            renderer.render(state, joinUrl, updateLabel, soundsEnabled)
         }
     }
 
@@ -869,6 +953,8 @@ class MainActivity : Activity() {
 
     private companion object {
         const val TAG = "TaproomQuiz"
+        const val SOUND_PREFS = "quiz_settings"
+        const val KEY_SOUND_ENABLED = "sound_enabled"
         val GAME_CONFIG = GameConfig()
     }
 }

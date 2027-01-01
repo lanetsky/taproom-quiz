@@ -54,6 +54,7 @@ class TvRenderer(
         fun onRetry()
         fun onTogglePause()
         fun onCheckUpdates()
+        fun onToggleSound()
     }
 
     private class BuiltScreen(val view: View, val focus: View? = null)
@@ -89,6 +90,7 @@ class TvRenderer(
     private var lastFocusedTag: String? = null
     private var lobbyHadPlayers: Boolean = false
     private var lobbyFocusOnUpdates: Boolean = false
+    private var lobbyFocusOnSound: Boolean = false
 
     // "Player answers" screen opened by pressing OK on a name in the results.
     private var detailsOpen: Boolean = false
@@ -96,6 +98,7 @@ class TvRenderer(
     private var lastState: GameStateSnapshot? = null
     private var lastJoinUrl: String? = null
     private var lastUpdateLabel: String? = null
+    private var lastSoundEnabled: Boolean = true
 
     val rootView: View get() = root
 
@@ -121,11 +124,17 @@ class TvRenderer(
         themes = options
     }
 
-    fun render(state: GameStateSnapshot, joinUrl: String?, updateLabel: String? = null) {
+    fun render(
+        state: GameStateSnapshot,
+        joinUrl: String?,
+        updateLabel: String? = null,
+        soundEnabled: Boolean = true
+    ) {
         lastState = state
         lastJoinUrl = joinUrl
         lastUpdateLabel = updateLabel
-        val key = keyFor(state, joinUrl, updateLabel)
+        lastSoundEnabled = soundEnabled
+        val key = keyFor(state, joinUrl, updateLabel, soundEnabled)
         if (detailsOpen) {
             // The breakdown sheet is static; close it when the game moves on.
             if (key != detailsBaseKey) {
@@ -140,7 +149,7 @@ class TvRenderer(
             lastKey = key
             clearDynamicRefs()
             try {
-                val built = buildScreen(state, joinUrl, updateLabel)
+                val built = buildScreen(state, joinUrl, updateLabel, soundEnabled)
                 replaceScreen(built, key)
             } catch (t: Throwable) {
                 // A rendering problem must never crash the TV app and drop
@@ -224,7 +233,7 @@ class TvRenderer(
                 } else null
             )
             detailsOpen = true
-            detailsBaseKey = keyFor(state, lastJoinUrl, lastUpdateLabel)
+            detailsBaseKey = keyFor(state, lastJoinUrl, lastUpdateLabel, lastSoundEnabled)
             lastKey = key
             clearDynamicRefs()
             replaceScreen(screen, key)
@@ -242,19 +251,23 @@ class TvRenderer(
         detailsBaseKey = null
         lastKey = null
         val state = lastState
-        if (state != null) render(state, lastJoinUrl, lastUpdateLabel)
+        if (state != null) render(state, lastJoinUrl, lastUpdateLabel, lastSoundEnabled)
         return true
     }
 
-    /** Called by the activity roughly every 100 ms. */
-    fun updateCountdown() {
-        val view = timerView ?: return
+    /**
+     * Called by the activity roughly every 100 ms. Returns the remaining
+     * question time in ms, or -1 when no countdown is active on screen.
+     */
+    fun updateCountdown(): Long {
+        val view = timerView ?: return -1L
         val duration = timedDuration.coerceAtLeast(1L)
         val remaining = (timedDeadline - SystemClock.uptimeMillis()).coerceIn(0L, duration)
         view.text = timerFormatter?.invoke(remaining).orEmpty()
         // The last 10 seconds turn red — the only colour accent on the screen.
         view.setTextColor(if (remaining <= 10_000L) Palette.RED else Palette.TEXT)
         progressView?.progress = ((remaining * 1000L) / duration).toInt()
+        return remaining
     }
 
     fun showStatus(
@@ -298,10 +311,16 @@ class TvRenderer(
         }
     }
 
-    private fun keyFor(state: GameStateSnapshot, joinUrl: String?, updateLabel: String?): String {
+    private fun keyFor(
+        state: GameStateSnapshot,
+        joinUrl: String?,
+        updateLabel: String?,
+        soundEnabled: Boolean
+    ): String {
         if (state.paused) return "PAUSED:${state.version}"
         return when (state.phase) {
-            Phase.LOBBY -> "LOBBY:${state.version}:${joinUrl.orEmpty()}:${updateLabel.orEmpty()}"
+            Phase.LOBBY ->
+                "LOBBY:${state.version}:${joinUrl.orEmpty()}:${updateLabel.orEmpty()}:$soundEnabled"
             Phase.ROUND_INTRO -> "INTRO:${state.roundIndex}:${state.rounds.getOrNull(state.roundIndex)?.themeId.orEmpty()}"
             Phase.QUESTION -> "QUESTION:${state.roundIndex}:${state.questionIndex}"
             Phase.REVEAL -> "REVEAL:${state.roundIndex}:${state.questionIndex}:${state.version}"
@@ -313,15 +332,17 @@ class TvRenderer(
     private fun buildScreen(
         state: GameStateSnapshot,
         joinUrl: String?,
-        updateLabel: String?
+        updateLabel: String?,
+        soundEnabled: Boolean
     ): BuiltScreen {
         if (state.phase != Phase.LOBBY) {
             // Next time the lobby opens, focus starts on "Начать игру".
             lobbyFocusOnUpdates = false
+            lobbyFocusOnSound = false
         }
         if (state.paused) return buildPaused(state)
         return when (state.phase) {
-            Phase.LOBBY -> buildLobby(state, joinUrl, updateLabel)
+            Phase.LOBBY -> buildLobby(state, joinUrl, updateLabel, soundEnabled)
             Phase.ROUND_INTRO -> buildIntro(state)
             Phase.QUESTION -> buildQuestion(state, reveal = false)
             Phase.REVEAL -> buildQuestion(state, reveal = true)
@@ -586,7 +607,12 @@ class TvRenderer(
 
     // ------------------------------------------------------------------ lobby
 
-    private fun buildLobby(state: GameStateSnapshot, joinUrl: String?, updateLabel: String?): BuiltScreen {
+    private fun buildLobby(
+        state: GameStateSnapshot,
+        joinUrl: String?,
+        updateLabel: String?,
+        soundEnabled: Boolean
+    ): BuiltScreen {
         val screenHeightPx = context.resources.displayMetrics.heightPixels
         val qrSizePx = min(context.dp(232), (screenHeightPx * 0.43f).toInt())
         val qrPaddingPx = context.dp(12)
@@ -778,7 +804,18 @@ class TvRenderer(
         startButton.setEnabledState(hasConnectedPlayers)
         buttonsRow.addView(
             startButton,
-            LinearLayout.LayoutParams(0, context.dp(52), 1.1f).apply {
+            LinearLayout.LayoutParams(0, context.dp(52), 1.25f).apply {
+                marginEnd = context.dp(12)
+            }
+        )
+        val soundButton = TvButton(
+            context,
+            if (soundEnabled) "Звук: вкл" else "Звук: выкл",
+            style = TvButtonStyle.SECONDARY
+        ) { callbacks.onToggleSound() }
+        buttonsRow.addView(
+            soundButton,
+            LinearLayout.LayoutParams(0, context.dp(52), 0.85f).apply {
                 marginEnd = context.dp(12)
             }
         )
@@ -798,8 +835,8 @@ class TvRenderer(
             }
         )
         val footerHint = context.makeText(
-            if (!hasConnectedPlayers) "Ожидаем первого игрока… · «Обновления» — справа"
-            else "Пульт: OK — выбрать режим · вправо — обновления",
+            if (!hasConnectedPlayers) "Ожидаем первого игрока… · «Звук» и «Обновления» доступны с пульта"
+            else "Пульт: OK — выбрать режим · вправо — звук и обновления",
             16f,
             Palette.MUTED,
             gravity = Gravity.CENTER
@@ -813,16 +850,30 @@ class TvRenderer(
         // игру" and stays wherever the user moved it (left/right), even when
         // the lobby state refreshes because players join, leave or reconnect.
         startButton.tag = TAG_START
+        soundButton.tag = TAG_SOUND
         updatesButton.tag = TAG_UPDATES
         startButton.setOnFocusChangeListener { _, hasFocus ->
-            if (hasFocus) lobbyFocusOnUpdates = false
+            if (hasFocus) {
+                lobbyFocusOnUpdates = false
+                lobbyFocusOnSound = false
+            }
+        }
+        soundButton.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) {
+                lobbyFocusOnUpdates = false
+                lobbyFocusOnSound = true
+            }
         }
         updatesButton.setOnFocusChangeListener { _, hasFocus ->
-            if (hasFocus) lobbyFocusOnUpdates = true
+            if (hasFocus) {
+                lobbyFocusOnUpdates = true
+                lobbyFocusOnSound = false
+            }
         }
         val focusView = when {
-            !hasConnectedPlayers -> updatesButton
+            !hasConnectedPlayers -> if (lobbyFocusOnSound) soundButton else updatesButton
             !lobbyHadPlayers && hasConnectedPlayers -> startButton
+            lobbyFocusOnSound -> soundButton
             lobbyFocusOnUpdates -> updatesButton
             else -> startButton
         }
@@ -1903,6 +1954,7 @@ class TvRenderer(
     private companion object {
         const val TAG = "TaproomQuiz"
         const val TAG_START = "tv_lobby_start"
+        const val TAG_SOUND = "tv_lobby_sound"
         const val TAG_UPDATES = "tv_lobby_updates"
         const val MATCH_PARENT = ViewGroup.LayoutParams.MATCH_PARENT
         const val WRAP_CONTENT = ViewGroup.LayoutParams.WRAP_CONTENT

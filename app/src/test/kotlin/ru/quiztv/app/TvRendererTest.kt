@@ -42,6 +42,7 @@ class TvRendererTest {
         text = "Кто снял фильм «Титаник» (1997)?",
         options = listOf("Стивен Спилберг", "Джеймс Кэмерон", "Ридли Скотт", "Роберт Земекис")
     )
+    private var soundToggles = 0
     private val callbacks = object : TvRenderer.Callbacks {
         override fun onStartGame() = Unit
         override fun onSelectMode(mode: ru.quiztv.core.GameMode) = Unit
@@ -49,6 +50,9 @@ class TvRendererTest {
         override fun onRetry() = Unit
         override fun onTogglePause() = Unit
         override fun onCheckUpdates() = Unit
+        override fun onToggleSound() {
+            soundToggles++
+        }
     }
 
     private val themes = listOf(
@@ -232,6 +236,28 @@ class TvRendererTest {
         layout(renderer)
         assertTrue(button(renderer, "Обновить до 1.2.0").isEnabled)
         assertTrue(button(renderer, "Начать игру").isEnabled)
+    }
+
+    @Test
+    fun `lobby sound button reflects the setting and toggles it`() {
+        val renderer = rendererWithTheme()
+        val lobby = snapshot(Phase.LOBBY, players = players(2))
+        soundToggles = 0
+
+        renderer.render(lobby, "http://192.168.1.50:8787/", soundEnabled = true)
+        layout(renderer)
+        val onButton = button(renderer, "Звук: вкл")
+        assertTrue(onButton.isEnabled)
+        onButton.performClick()
+        assertEquals(1, soundToggles)
+
+        renderer.render(lobby, "http://192.168.1.50:8787/", soundEnabled = false)
+        layout(renderer)
+        val offButton = button(renderer, "Звук: выкл")
+        assertTrue(offButton.isEnabled)
+        offButton.performClick()
+        assertEquals(2, soundToggles)
+        assertTrue(collectTexts(renderer.rootView).none { it == "Звук: вкл" })
     }
 
     @Test
@@ -584,15 +610,19 @@ class TvRendererTest {
         val root = renderer.rootView
 
         val start = button(renderer, "Начать игру")
+        val sound = button(renderer, "Звук: вкл")
         val updates = button(renderer, "Обновить до 1.12.34")
         val startBounds = boundsIn(root, start) ?: throw AssertionError("Start button has no bounds")
+        val soundBounds = boundsIn(root, sound) ?: throw AssertionError("Sound button has no bounds")
         val updatesBounds = boundsIn(root, updates) ?: throw AssertionError("Updates button has no bounds")
         val safeLeft = root.width * 0.06f
         val safeRight = root.width * 0.94f
         assertTrue("Start is outside the safe area: $startBounds (width=${root.width})", startBounds.left >= safeLeft && startBounds.right <= safeRight)
+        assertTrue("Sound is outside the safe area: $soundBounds (width=${root.width})", soundBounds.left >= safeLeft && soundBounds.right <= safeRight)
         assertTrue("Updates is outside the safe area: $updatesBounds (width=${root.width})", updatesBounds.left >= safeLeft && updatesBounds.right <= safeRight)
-        assertTrue("Buttons overlap: $startBounds / $updatesBounds", startBounds.right <= updatesBounds.left + 0.5f)
-        assertTrue("Buttons have zero width", startBounds.width() > 1f && updatesBounds.width() > 1f)
+        assertTrue("Start and sound overlap: $startBounds / $soundBounds", startBounds.right <= soundBounds.left + 0.5f)
+        assertTrue("Sound and updates overlap: $soundBounds / $updatesBounds", soundBounds.right <= updatesBounds.left + 0.5f)
+        assertTrue("Buttons have zero width", startBounds.width() > 1f && soundBounds.width() > 1f && updatesBounds.width() > 1f)
 
         renderer.showModeSelect()
         layout(renderer)
