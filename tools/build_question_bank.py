@@ -59,7 +59,7 @@ STOP_TITLES = {
 MIN_FILM_SITELINKS = 45
 MIN_SONG_SITELINKS = 22
 MIN_ALBUM_SITELINKS = 24
-MIN_GAME_SITELINKS = 35
+MIN_GAME_SITELINKS = 30
 
 # Compilations, soundtracks and remix records make poor "guess the album"
 # questions (and often share generic titles), so they are left out even when
@@ -107,15 +107,28 @@ def shuffle_options(correct: str, distractors: list[str]) -> tuple[list[str], in
     return options, options.index(correct)
 
 
+def load_curated(theme_id: str) -> tuple[dict, list[dict]]:
+    """Returns the base curated theme file plus all question batches from
+    tools/curated/extra/<theme_id>_*.json (extra batches are optional)."""
+    base = json.loads((CURATED_DIR / f"{theme_id}.json").read_text(encoding="utf-8"))
+    questions = list(base["questions"])
+    extra_dir = CURATED_DIR / "extra"
+    if extra_dir.is_dir():
+        for path in sorted(extra_dir.glob(f"{theme_id}_*.json")):
+            data = json.loads(path.read_text(encoding="utf-8"))
+            questions.extend(data.get("questions", []))
+    return base, questions
+
+
 class ThemeBuilder:
-    def __init__(self, theme_id: str, all_used_texts: set[str]):
+    def __init__(self, theme_id: str, base: dict, questions: list[dict], all_used_texts: set[str]):
         self.theme_id = theme_id
-        self.curated_path = CURATED_DIR / f"{theme_id}.json"
-        data = json.loads(self.curated_path.read_text(encoding="utf-8"))
-        self.id = data["id"]
-        self.title = data["title"]
-        self.questions: list[dict] = list(data["questions"])
+        self.id = base["id"]
+        self.title = base["title"]
+        self.questions: list[dict] = list(questions)
         self.ids = {q["id"] for q in self.questions}
+        # Shared set of every question text (curated from all themes + already
+        # generated ones), so generated questions never duplicate anything.
         self.used_texts = all_used_texts
         self.used_texts.update(normalize(q["text"]) for q in self.questions)
         self.added = 0
@@ -206,6 +219,106 @@ def add_geography(builder: ThemeBuilder):
             )
 
 
+def add_geography_world(builder: ThemeBuilder):
+    """Questions about all sovereign states from countries_world.json:
+    currencies and official languages for every country, plus capitals and
+    continents for countries that were not covered by the original 129-country
+    list. Countries already covered or mentioned in hand-written questions
+    are skipped to avoid near-duplicates."""
+    path = DATA_DIR / "countries_world.json"
+    if not path.exists():
+        print("countries_world.json not found, skipping world country facts")
+        return
+    facts = json.loads(path.read_text(encoding="utf-8"))
+    old = json.loads((DATA_DIR / "countries.json").read_text(encoding="utf-8"))
+    old_names = {normalize(c["name"]) for c in old}
+    old_capitals = {normalize(c["capital"]) for c in old}
+    curated_norms = [normalize(q["text"]) for q in builder.questions]
+
+    def mentioned_in_curated(*names: str) -> bool:
+        for nm in names:
+            n = normalize(nm)
+            if len(n) >= 4 and any(n in t for t in curated_norms):
+                return True
+        return False
+
+    capital_counts: Counter[str] = Counter()
+    for f in facts:
+        for c in f.get("capitals", []):
+            capital_counts[normalize(c)] += 1
+
+    capitals_pool = list(dict.fromkeys(c for f in facts for c in f.get("capitals", [])))
+    countries_pool = list(dict.fromkeys(f["name"] for f in facts))
+    currencies_pool = list(dict.fromkeys(c for f in facts for c in f.get("currencies", [])))
+    languages_pool = list(dict.fromkeys(l for f in facts for l in f.get("languages", [])))
+
+    def pick(pool: list[str], correct: str) -> list[str]:
+        candidates = [x for x in pool if normalize(x) != normalize(correct)]
+        rng.shuffle(candidates)
+        return candidates[:3]
+
+    used = 0
+    for f in facts:
+        name, qid = f["name"], str(f["qid"]).lower()
+        if not name or not qid or len(name) > 60:
+            continue
+        capitals = [c for c in f.get("capitals", []) if c and len(c) <= 60]
+        continents = [c for c in f.get("continents", []) if c in CONTINENTS]
+        currencies = [c for c in f.get("currencies", []) if c and len(c) <= 50]
+        languages = [l for l in f.get("languages", []) if l and len(l) <= 50]
+        is_old = normalize(name) in old_names or any(normalize(c) in old_capitals for c in capitals)
+
+        added_here = False
+        if len(capitals) == 1 and not is_old:
+            capital = capitals[0]
+            if not mentioned_in_curated(name):
+                if builder.add(
+                    f"geography-world-{qid}-capital",
+                    f"Какой город является столицей государства {name}?",
+                    capital,
+                    pick(capitals_pool, capital),
+                ):
+                    added_here = True
+            if capital_counts[normalize(capital)] == 1 and normalize(capital) not in old_capitals \
+                    and not mentioned_in_curated(capital):
+                if builder.add(
+                    f"geography-world-{qid}-capital-reverse",
+                    f"Столицей какого государства является город {capital}?",
+                    name,
+                    pick(countries_pool, name),
+                ):
+                    added_here = True
+        if len(continents) == 1 and not is_old and not mentioned_in_curated(name):
+            others = [c for c in CONTINENTS if c != continents[0]]
+            rng.shuffle(others)
+            if builder.add(
+                f"geography-world-{qid}-continent",
+                f"В какой части света находится государство {name}?",
+                continents[0],
+                others[:3],
+            ):
+                added_here = True
+        if len(currencies) == 1 and not mentioned_in_curated(name):
+            if builder.add(
+                f"geography-world-{qid}-currency",
+                f"Какая валюта используется в государстве {name}?",
+                currencies[0],
+                pick(currencies_pool, currencies[0]),
+            ):
+                added_here = True
+        if len(languages) == 1 and not mentioned_in_curated(name):
+            if builder.add(
+                f"geography-world-{qid}-language",
+                f"Какой язык является официальным в государстве {name}?",
+                languages[0],
+                pick(languages_pool, languages[0]),
+            ):
+                added_here = True
+        if added_here:
+            used += 1
+    print(f"geography: world countries={len(facts)}, countries with generated questions={used}")
+
+
 # ------------------------------------------------------------------ science
 
 
@@ -219,6 +332,11 @@ def add_science(builder: ThemeBuilder):
         rng.shuffle(candidates)
         return candidates[:3]
 
+    # Only one periodic-table question per element (name -> symbol) and no
+    # reverse/atomic-number questions: science should be about physics,
+    # astronomy, biology, chemistry, math, geology and technology, not just
+    # reciting Mendeleev's table. Generated questions that exactly repeat a
+    # hand-written one are skipped by the builder's text check.
     for e in elements:
         number, symbol, name = e["number"], e["symbol"], e["name"]
         builder.add(
@@ -226,13 +344,6 @@ def add_science(builder: ThemeBuilder):
             f"Какой химический символ соответствует элементу {name}?",
             symbol,
             pick(symbols, symbol),
-        )
-        # Exact duplicates of existing questions (e.g. Fe, Au, O) are skipped by text.
-        builder.add(
-            f"science-element-{number:03d}-name",
-            f"Какой химический элемент обозначается символом {symbol}?",
-            name,
-            pick(names, name),
         )
 
 
@@ -524,19 +635,36 @@ def add_games(builder: ThemeBuilder):
 
 def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    # Load curated questions (base file + extra batches), dropping exact
+    # duplicates across all themes and batches (first occurrence wins).
     all_used_texts: set[str] = set()
-    builders: dict[str, ThemeBuilder] = {}
-    # First reserve every curated question text so generated questions never
-    # duplicate a hand-written one from any theme.
+    all_ids: set[str] = set()
+    prepared: dict[str, tuple[dict, list[dict]]] = {}
     for theme in THEMES:
-        data = json.loads((CURATED_DIR / f"{theme}.json").read_text(encoding="utf-8"))
-        for q in data["questions"]:
-            all_used_texts.add(normalize(q["text"]))
+        base, questions = load_curated(theme)
+        kept: list[dict] = []
+        skipped = 0
+        for q in questions:
+            norm = normalize(q.get("text", ""))
+            qid = q.get("id", "")
+            if not norm or not qid or norm in all_used_texts or qid in all_ids:
+                skipped += 1
+                continue
+            kept.append(q)
+            all_used_texts.add(norm)
+            all_ids.add(qid)
+        if skipped:
+            print(f"{theme}: skipped {skipped} duplicate curated questions")
+        prepared[theme] = (base, kept)
+    curated_texts = set(all_used_texts)
 
+    builders: dict[str, ThemeBuilder] = {}
     for theme in THEMES:
-        builders[theme] = ThemeBuilder(theme, all_used_texts)
+        base, kept = prepared[theme]
+        builders[theme] = ThemeBuilder(theme, base, kept, curated_texts)
 
     add_geography(builders["geography"])
+    add_geography_world(builders["geography"])
     add_science(builders["science"])
     add_cinema(builders["cinema"])
     add_music(builders["music"])

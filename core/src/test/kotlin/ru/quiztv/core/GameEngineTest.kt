@@ -707,4 +707,38 @@ class GameEngineTest {
         assertTrue(engine.togglePause(12000))
         assertFalse(engine.snapshot(12000).paused)
     }
+
+    @Test
+    fun `briefly disconnected lobby player stays in the game when the host starts it`() {
+        val engine = newEngine()
+        val p1 = engine.joinOk("Аня")
+        val p2 = engine.joinOk("Боря")
+        // Боря drops right before the host starts the game (within lobby grace).
+        assertTrue(engine.disconnect(p2.playerId!!, 1_000))
+        assertTrue(engine.startGame(2_000).ok)
+
+        var s = engine.snapshot(2_000)
+        assertEquals(Phase.ROUND_INTRO, s.phase)
+        assertEquals(2, s.players.size)
+        assertFalse("Disconnected player must still be part of the game", s.players.first { it.id == p2.playerId }.connected)
+
+        // The token brings Боря back into the same game instead of being rejected.
+        val back = engine.join("Боря", p2.token, 2_500)
+        assertTrue(back.ok)
+        assertEquals(p2.playerId, back.playerId)
+        s = engine.snapshot(2_500)
+        assertEquals(Phase.ROUND_INTRO, s.phase)
+        assertTrue(s.players.first { it.id == p2.playerId }.connected)
+        assertEquals(2, s.players.size)
+        assertEquals(p1.playerId, s.hostPlayerId)
+
+        // A disconnected player's slot is removed only once the grace period expires in the lobby.
+        val engine2 = newEngine()
+        val a = engine2.joinOk("Аня")
+        val b = engine2.joinOk("Боря")
+        assertTrue(engine2.disconnect(b.playerId!!, 0))
+        assertTrue(engine2.onTick(8_000))
+        assertEquals(1, engine2.snapshot(8_000).players.size)
+        assertEquals(a.playerId, engine2.snapshot(8_000).hostPlayerId)
+    }
 }

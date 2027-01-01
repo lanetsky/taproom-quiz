@@ -1,14 +1,14 @@
 package ru.quiztv.app
 
 import android.app.Activity
-import android.app.AlertDialog
+import android.app.Dialog
 import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.DialogInterface
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageInstaller
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -17,6 +17,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -592,32 +593,35 @@ class MainActivity : Activity() {
                 append(info.notes.take(700))
             }
         }
-        dialogBuilder()
-            .setTitle("Доступно обновление")
-            .setMessage(message)
-            .setPositiveButton("Обновить") { _, _ ->
+        showTvDialog(
+            title = "Доступно обновление",
+            message = message,
+            positiveText = "Обновить",
+            onPositive = {
                 updateDialogVisible = false
                 availableUpdate?.let { startUpdateFlow(it) }
-            }
-            .setNegativeButton("Позже") { _, _ ->
-                updateDialogVisible = false
-            }
-            .setOnCancelListener { updateDialogVisible = false }
-            .show()
+            },
+            negativeText = "Позже",
+            onNegative = { updateDialogVisible = false },
+            onCancel = { updateDialogVisible = false }
+        )
     }
 
     private fun startUpdateFlow(info: UpdateInfo) {
         if (downloadInProgress || destroyed || isFinishing) return
         if (!installer.canInstall()) {
             pendingUpdateAfterPermission = info
-            dialogBuilder()
-                .setTitle("Разрешите установку обновлений")
-                .setMessage(
-                    "Android должен разрешить приложению Taproom Quiz устанавливать обновления. " +
-                        "Откройте настройки, включите переключатель и вернитесь в приложение — " +
-                        "загрузка начнётся автоматически."
-                )
-                .setPositiveButton("Открыть настройки") { _, _ ->
+            val cancelPermission = {
+                pendingUpdateAfterPermission = null
+                awaitingInstallPermission = false
+            }
+            showTvDialog(
+                title = "Разрешите установку обновлений",
+                message = "Android должен разрешить приложению Taproom Quiz устанавливать обновления. " +
+                    "Откройте настройки, включите переключатель и вернитесь в приложение — " +
+                    "загрузка начнётся автоматически.",
+                positiveText = "Открыть настройки",
+                onPositive = {
                     awaitingInstallPermission = true
                     try {
                         installer.openPermissionSettings()
@@ -626,16 +630,11 @@ class MainActivity : Activity() {
                         pendingUpdateAfterPermission = null
                         showUpdateError("Не удалось открыть настройки разрешений.")
                     }
-                }
-                .setNegativeButton("Позже") { _, _ ->
-                    pendingUpdateAfterPermission = null
-                    awaitingInstallPermission = false
-                }
-                .setOnCancelListener {
-                    pendingUpdateAfterPermission = null
-                    awaitingInstallPermission = false
-                }
-                .show()
+                },
+                negativeText = "Позже",
+                onNegative = { cancelPermission() },
+                onCancel = { cancelPermission() }
+            )
             return
         }
         startUpdateDownload(info)
@@ -645,36 +644,32 @@ class MainActivity : Activity() {
         if (downloadInProgress || destroyed || isFinishing) return
         downloadInProgress = true
 
-        val pad = dp(24)
+        val pad = dp(2)
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, dp(8), pad, 0)
+            setPadding(pad, dp(14), pad, 0)
         }
-        val status = TextView(this).apply {
-            text = "Загрузка обновления ${info.versionName}…"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            setTextColor(Palette.TEXT)
-            typeface = interTypeface(500)
-        }
+        val status = makeText("Загрузка обновления ${info.versionName}…", 17f, Palette.TEXT, weight = 500)
         val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             progressTintList = ColorStateList.valueOf(Palette.ACCENT)
             progressBackgroundTintList = ColorStateList.valueOf(Palette.TRACK)
             isIndeterminate = info.size <= 0L
         }
-        container.addView(status)
+        container.addView(status, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         container.addView(
             progress,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(8)).apply {
                 topMargin = dp(16)
             }
         )
-        val dialog = dialogBuilder()
-            .setTitle("Обновление Taproom Quiz")
-            .setView(container)
-            .setCancelable(false)
-            .create()
-        dialog.show()
+        val dialog = showTvDialog(
+            title = "Обновление Taproom Quiz",
+            message = null,
+            positiveText = null,
+            cancelable = false,
+            content = container
+        )
 
         updateManager.download(info, { percent ->
             runOnUiThread {
@@ -723,11 +718,7 @@ class MainActivity : Activity() {
 
     private fun showInfoDialog(title: String, message: String) {
         if (destroyed || isFinishing) return
-        dialogBuilder()
-            .setTitle(title)
-            .setMessage(message)
-            .setPositiveButton("OK", null)
-            .show()
+        showTvDialog(title = title, message = message, positiveText = "OK")
     }
 
     private fun showUpdateError(message: String) {
@@ -735,33 +726,125 @@ class MainActivity : Activity() {
             Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
             return
         }
-        dialogBuilder()
-            .setTitle("Обновление")
-            .setMessage(message)
-            .setPositiveButton("OK", null)
-            .show()
+        showTvDialog(title = "Обновление", message = message, positiveText = "OK")
     }
 
-    private fun dialogBuilder(): AlertDialog.Builder {
-        return AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+    /**
+     * TV-safe dialog built from plain views instead of the platform
+     * AlertDialog: its width is capped to 82% of the screen and centred, and
+     * the buttons are a two-column row of focusable TvButtons, so nothing is
+     * ever cut off at the right edge on TVs with overscan.
+     */
+    private fun showTvDialog(
+        title: String,
+        message: String?,
+        positiveText: String?,
+        onPositive: (() -> Unit)? = null,
+        negativeText: String? = null,
+        onNegative: (() -> Unit)? = null,
+        onCancel: (() -> Unit)? = null,
+        cancelable: Boolean = true,
+        focusNegative: Boolean = false,
+        content: View? = null
+    ): Dialog {
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBackground(Palette.CARD, 22f, Palette.BORDER_LIGHT, 1.5f)
+            setPadding(dp(28), dp(22), dp(28), dp(20))
+        }
+        val titleView = makeText(title, 25f, Palette.TEXT, bold = true, weight = 720)
+        titleView.maxLines = 2
+        titleView.ellipsize = android.text.TextUtils.TruncateAt.END
+        column.addView(
+            titleView,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        )
+        if (!message.isNullOrBlank()) {
+            val messageView = makeText(message, 17f, Palette.SECONDARY, weight = 450)
+            messageView.setLineSpacing(0f, 1.18f)
+            column.addView(
+                messageView,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = dp(12)
+                }
+            )
+        }
+        if (content != null) {
+            column.addView(
+                content,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            )
+        }
+        var positiveButton: TvButton? = null
+        var negativeButton: TvButton? = null
+        if (positiveText != null || negativeText != null) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            if (negativeText != null) {
+                val negative = TvButton(this, negativeText, style = TvButtonStyle.SECONDARY) {
+                    dialog.dismiss()
+                    onNegative?.invoke()
+                }
+                negativeButton = negative
+                row.addView(
+                    negative,
+                    LinearLayout.LayoutParams(0, dp(50), 1f).apply { marginEnd = dp(12) }
+                )
+            }
+            if (positiveText != null) {
+                val positive = TvButton(this, positiveText) {
+                    dialog.dismiss()
+                    onPositive?.invoke()
+                }
+                positiveButton = positive
+                row.addView(
+                    positive,
+                    LinearLayout.LayoutParams(0, dp(50), 1f)
+                )
+            }
+            column.addView(
+                row,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = dp(20)
+                }
+            )
+        }
+        dialog.setContentView(column)
+        dialog.setCancelable(cancelable)
+        dialog.setCanceledOnTouchOutside(cancelable)
+        dialog.setOnCancelListener { onCancel?.invoke() }
+        dialog.setOnShowListener {
+            val target = if (focusNegative && negativeButton != null) negativeButton else (positiveButton ?: negativeButton)
+            target?.requestFocus()
+        }
+        dialog.show()
+        dialog.window?.let { window ->
+            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            window.setDimAmount(0.65f)
+            val width = minOf((resources.displayMetrics.widthPixels * 0.82f).toInt(), dp(680))
+            window.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT)
+            window.setGravity(Gravity.CENTER)
+        }
+        return dialog
     }
 
     // ------------------------------------------------------------------ misc
 
     private fun showAbortDialog() {
-        val dialog = dialogBuilder()
-            .setTitle("Прервать игру?")
-            .setMessage(
-                "Текущая партия завершится, а игроки вернутся в лобби. " +
-                    "Использованные вопросы не будут повторяться."
-            )
-            .setPositiveButton("Выйти в лобби") { _, _ -> server?.abortToLobby() }
-            .setNegativeButton("Продолжить", null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(DialogInterface.BUTTON_NEGATIVE)?.requestFocus()
-        }
-        dialog.show()
+        showTvDialog(
+            title = "Прервать игру?",
+            message = "Текущая партия завершится, а игроки вернутся в лобби. " +
+                "Использованные вопросы не будут повторяться.",
+            positiveText = "Выйти в лобби",
+            onPositive = { server?.abortToLobby() },
+            negativeText = "Продолжить",
+            focusNegative = true
+        )
     }
 
     private companion object {

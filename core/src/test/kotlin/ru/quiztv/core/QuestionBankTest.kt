@@ -38,16 +38,16 @@ class QuestionBankTest {
             listOf("Общие знания", "Музыка", "Кино", "Видеоигры", "История", "Наука и техника", "География"),
             bank.themes.map { it.title }
         )
-        // The bank is deliberately large: a single theme must last many games
-        // without repeating questions (15 questions per game).
+        // At least 1000 questions in every theme: a single theme lasts 60+
+        // games (15 questions per game) without repeating a question.
         val minCounts = mapOf(
-            "general" to 250,
+            "general" to 1000,
             "music" to 1000,
             "cinema" to 1000,
-            "games" to 400,
-            "history" to 250,
-            "science" to 250,
-            "geography" to 400
+            "games" to 1000,
+            "history" to 1000,
+            "science" to 1000,
+            "geography" to 1000
         )
         bank.themes.forEach { theme ->
             assertTrue(
@@ -62,7 +62,7 @@ class QuestionBankTest {
             }
         }
         val total = bank.themes.sumOf { it.questions.size }
-        assertTrue("Expected a bank of at least 4000 questions, got $total", total >= 4000)
+        assertTrue("Expected a bank of at least 7000 questions, got $total", total >= 7000)
         assertEquals(total, bank.themes.flatMap { it.questions }.map { it.id }.toSet().size)
         assertEquals(total, bank.themes.flatMap { it.questions }.map { it.text.lowercase() }.toSet().size)
     }

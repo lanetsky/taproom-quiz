@@ -41,9 +41,9 @@ class QuizServer(
     idGenerator: () -> String = { UUID.randomUUID().toString() },
     tokenGenerator: () -> String = { UUID.randomUUID().toString() },
     private val heartbeatIntervalMs: Long = 8_000L,
-    private val heartbeatTimeoutMs: Long = 30_000L,
+    private val heartbeatTimeoutMs: Long = 60_000L,
     hostGraceMs: Long = GameEngine.DEFAULT_GRACE_MS,
-    lobbyGraceMs: Long = GameEngine.DEFAULT_GRACE_MS
+    lobbyGraceMs: Long = GameEngine.DEFAULT_LOBBY_GRACE_MS
 ) {
     init {
         require(heartbeatIntervalMs > 0L) { "heartbeatIntervalMs must be positive" }

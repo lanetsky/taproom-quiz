@@ -13,6 +13,7 @@ import android.text.Spanned
 import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -85,6 +86,8 @@ class TvRenderer(
     private var qrCacheSize: Int = 0
     private var qrCacheBitmap: Bitmap? = null
     private var themes: List<ThemeOption> = emptyList()
+    private var lastFocusedTag: String? = null
+    private var lobbyHadPlayers: Boolean = false
 
     // "Player answers" screen opened by pressing OK on a name in the results.
     private var detailsOpen: Boolean = false
@@ -135,8 +138,25 @@ class TvRenderer(
         if (key != lastKey) {
             lastKey = key
             clearDynamicRefs()
-            val built = buildScreen(state, joinUrl, updateLabel)
-            replaceScreen(built, key)
+            try {
+                val built = buildScreen(state, joinUrl, updateLabel)
+                replaceScreen(built, key)
+            } catch (t: Throwable) {
+                // A rendering problem must never crash the TV app and drop
+                // the whole game: show a safe fallback screen instead.
+                Log.e(TAG, "Failed to render TV screen $key", t)
+                try {
+                    replaceScreen(
+                        buildInfoScreen(
+                            "Taproom Quiz",
+                            "Не удалось отобразить экран. Нажмите OK, чтобы продолжить.",
+                            "Продолжить"
+                        ) { callbacks.onContinue() },
+                        "FALLBACK:$key"
+                    )
+                } catch (_: Throwable) {
+                }
+            }
         }
         if (state.phase == Phase.QUESTION && !state.paused) {
             updateAnswered(state)
@@ -167,11 +187,18 @@ class TvRenderer(
             .firstOrNull { it.playerId == playerId } ?: return
         val key = "DETAILS:${state.version}:$playerId"
         if (detailsOpen && lastKey == key) return
-        detailsOpen = true
-        detailsBaseKey = keyFor(state, lastJoinUrl, lastUpdateLabel)
-        lastKey = key
-        clearDynamicRefs()
-        replaceScreen(buildPlayerDetails(state, standing, details), key)
+        try {
+            val screen = buildPlayerDetails(state, standing, details)
+            detailsOpen = true
+            detailsBaseKey = keyFor(state, lastJoinUrl, lastUpdateLabel)
+            lastKey = key
+            clearDynamicRefs()
+            replaceScreen(screen, key)
+        } catch (t: Throwable) {
+            Log.e(TAG, "Failed to render player details", t)
+            detailsOpen = false
+            detailsBaseKey = null
+        }
     }
 
     /** Closes the breakdown sheet, if open; returns true when it was handled. */
@@ -219,6 +246,10 @@ class TvRenderer(
     }
 
     private fun replaceScreen(built: BuiltScreen, key: String) {
+        // Remember which control had focus so a state refresh does not move
+        // the focus ring to another button on its own.
+        val focusedTag = root.findFocus()?.tag as? String
+        if (focusedTag != null) lastFocusedTag = focusedTag
         root.removeAllViews()
         root.addView(built.view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         val focus = built.focus
@@ -723,7 +754,21 @@ class TvRenderer(
             LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(6) }
         )
 
-        return BuiltScreen(column, if (hasConnectedPlayers) startButton else updatesButton)
+        // Focus policy: keep the ring where the user left it. Only when the
+        // lobby had no players and the first player joins do we move focus to
+        // "Начать игру". Short phone reconnects therefore never make focus
+        // jump back and forth between "Начать игру" and "Обновления".
+        startButton.tag = TAG_START
+        updatesButton.tag = TAG_UPDATES
+        val hasPlayers = state.players.isNotEmpty()
+        val focusView = when {
+            !lobbyHadPlayers && hasConnectedPlayers -> startButton
+            lastFocusedTag == TAG_UPDATES -> updatesButton
+            startButton.isEnabled -> startButton
+            else -> updatesButton
+        }
+        lobbyHadPlayers = hasPlayers
+        return BuiltScreen(column, focusView)
     }
 
     private fun buildPlayerList(players: List<PlayerDto>, hostPlayerId: String?): View {
@@ -1754,6 +1799,9 @@ class TvRenderer(
     }
 
     private companion object {
+        const val TAG = "TaproomQuiz"
+        const val TAG_START = "tv_lobby_start"
+        const val TAG_UPDATES = "tv_lobby_updates"
         const val MATCH_PARENT = ViewGroup.LayoutParams.MATCH_PARENT
         const val WRAP_CONTENT = ViewGroup.LayoutParams.WRAP_CONTENT
     }

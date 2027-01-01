@@ -227,11 +227,9 @@ class TvButton(
 
         background = enabledBackground
         setOnClickListener { if (enabledState) onClick() }
-        setOnFocusChangeListener { view, hasFocus ->
-            view.animate().cancel()
-            val scale = if (hasFocus) 1.04f else 1f
-            view.animate().scaleX(scale).scaleY(scale).setDuration(100L).start()
-        }
+        // No scale animation on focus: on TVs with overscan a button sitting
+        // near the screen edge (e.g. "Обновления" in the lobby) would grow
+        // past the visible area when focused. The bright focus ring is enough.
     }
 
     fun setEnabledState(enabled: Boolean) {
@@ -297,11 +295,8 @@ class TvSelectableCard(
             }
         )
         setOnClickListener { onClick() }
-        setOnFocusChangeListener { view, hasFocus ->
-            view.animate().cancel()
-            val scale = if (hasFocus) 1.03f else 1f
-            view.animate().scaleX(scale).scaleY(scale).setDuration(100L).start()
-        }
+        // Focus is shown by the amber border without scaling, so tiles never
+        // grow outside the TV safe area.
     }
 }
 

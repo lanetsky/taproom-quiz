@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b1830">
   <meta name="format-detection" content="telephone=no">
   <title>Taproom Quiz</title>
-  <link rel="stylesheet" href="/style.css?v=5">
+  <link rel="stylesheet" href="/style.css?v=6">
 </head>
 <body>
   <div id="app">
@@ -17,6 +17,12 @@
           <h1 class="brand-title">Taproom <em>Quiz</em></h1>
           <p class="brand-sub">Отвечайте на вопросы с телефона — телевизор покажет вопрос, таймер и общий счёт.</p>
         </header>
+
+        <div id="waiting-card" class="card join-card waiting-card hidden" role="status" aria-live="polite">
+          <div class="waiting-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <h2 class="waiting-title">Игра уже идёт</h2>
+          <p class="waiting-text">Оставайтесь на этой странице — подключимся автоматически, когда на телевизоре снова появится лобби.</p>
+        </div>
 
         <form id="join-form" class="card join-card" autocomplete="off" novalidate>
           <label class="label" for="name-input">Ваше имя</label>
@@ -63,6 +69,6 @@
     </section>
   </div>
 
-  <script src="/app.js?v=5"></script>
+  <script src="/app.js?v=6"></script>
 </body>
 </html>

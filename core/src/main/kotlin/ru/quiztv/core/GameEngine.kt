@@ -19,7 +19,7 @@ class GameEngine(
     /** How long a disconnected host keeps the role before it moves to the next player. */
     private val hostGraceMs: Long = DEFAULT_GRACE_MS,
     /** How long a disconnected player stays in the lobby before being removed. */
-    private val lobbyGraceMs: Long = DEFAULT_GRACE_MS
+    private val lobbyGraceMs: Long = DEFAULT_LOBBY_GRACE_MS
 ) {
     init {
         config.validate()
@@ -175,17 +175,12 @@ class GameEngine(
             return StartGameResult(ok = false, message = "Игра уже идёт.")
         }
 
-        val iterator = players.entries.iterator()
-        var removedDisconnected = false
-        while (iterator.hasNext()) {
-            if (!iterator.next().value.connected) {
-                iterator.remove()
-                removedDisconnected = true
-            }
-        }
-        if (removedDisconnected) bump()
+        // Advance first: this also removes players whose lobby grace period
+        // has expired. Players who are only briefly offline keep their slot
+        // and join the game as disconnected: if their connection comes back
+        // during the game, the token restores them into the same game.
         ensureHost(now)
-        if (players.isEmpty()) {
+        if (players.isEmpty() || players.values.none { it.connected }) {
             return StartGameResult(ok = false, message = "В лобби пока нет игроков.")
         }
 
@@ -708,7 +703,12 @@ class GameEngine(
 
     companion object {
         const val MAX_NAME_LENGTH = 24
+        /** Host role is kept this long after the host's phone drops. */
         const val DEFAULT_GRACE_MS = 8_000L
+        /** A disconnected lobby player keeps the slot much longer (a minute):
+         * phone screens lock, browsers throttle tabs and Wi-Fi blinks should
+         * not cost the player the game the host is about to start. */
+        const val DEFAULT_LOBBY_GRACE_MS = 60_000L
 
         /** A correct answer always gives this many points. */
         const val BASE_POINTS = 1000

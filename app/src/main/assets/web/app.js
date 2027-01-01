@@ -13,6 +13,7 @@
     joinScreen: document.getElementById('join-screen'),
     gameScreen: document.getElementById('game-screen'),
     joinForm: document.getElementById('join-form'),
+    waitingCard: document.getElementById('waiting-card'),
     nameInput: document.getElementById('name-input'),
     joinBtn: document.getElementById('join-btn'),
     joinStatus: document.getElementById('join-status'),
@@ -54,6 +55,9 @@
   // Player answer breakdown sheet (opened by tapping a name on the results).
   var detailSheet = null;
   var detailSheetVersion = null;
+  // True while the TV is in an active game and this phone is waiting for the
+  // next lobby (for example after a longer network drop or a page reload).
+  var waitingForLobby = false;
 
   // Dynamic references for the current view.
   var timerEl = null;
@@ -244,8 +248,14 @@
 
   function scheduleReconnect() {
     if (reconnectTimer || fatalJoin || !joinRequest) return;
-    var delay = reconnectDelay + Math.floor(Math.random() * 150);
-    reconnectDelay = Math.min(3000, Math.max(300, Math.round(reconnectDelay * 1.7)));
+    var delay;
+    if (waitingForLobby) {
+      // Gently check once every ~2 seconds whether the game has ended.
+      delay = 2000 + Math.floor(Math.random() * 400);
+    } else {
+      delay = reconnectDelay + Math.floor(Math.random() * 150);
+      reconnectDelay = Math.min(3000, Math.max(300, Math.round(reconnectDelay * 1.7)));
+    }
     reconnectTimer = window.setTimeout(function () {
       reconnectTimer = null;
       if (!fatalJoin && joinRequest) openSocket();
@@ -255,7 +265,10 @@
   function handleSocketClosed() {
     if (fatalJoin) return;
     if (inSession) {
-      if (els.gameScreen.classList.contains('hidden')) {
+      if (waitingForLobby) {
+        // Keep the "waiting for the next lobby" screen; retry quietly.
+        showWaitingForLobby();
+      } else if (els.gameScreen.classList.contains('hidden')) {
         showJoinScreen('Нет связи с телевизором. Пробуем снова…', false, true);
       } else {
         scheduleConnBanner();
@@ -270,6 +283,7 @@
   function handleFatal(message) {
     fatalJoin = true;
     inSession = false;
+    waitingForLobby = false;
     dropSocket();
     ssRemove(KEY_AUTOCONNECT);
     state = null;
@@ -295,6 +309,7 @@
     if (msg.type === 'welcome') {
       fatalJoin = false;
       inSession = true;
+      waitingForLobby = false;
       socketReady = true;
       reconnectDelay = 300;
       if (reconnectTimer) {
@@ -338,6 +353,18 @@
     }
 
     if (msg.type === 'error') {
+      // The TV is in the middle of a game while this phone was away (long
+      // network drop, screen off, page reload). Do not throw the player back
+      // to the start: wait on a calm screen and join automatically as soon as
+      // the lobby is back.
+      if (msg.code === 'GAME_IN_PROGRESS' && joinRequest) {
+        waitingForLobby = true;
+        inSession = true;
+        socketReady = false;
+        reconnectDelay = 300;
+        showWaitingForLobby();
+        return;
+      }
       if (msg.fatal) {
         handleFatal(msg.message);
       } else {
@@ -416,18 +443,28 @@
   // Do not flash the banner for a short Wi-Fi blip: show it only if
   // reconnecting takes longer than ~1.2 seconds.
   function scheduleConnBanner() {
-    if (connBannerTimer || !els.connBanner.classList.contains('hidden')) return;
+    if (connBannerTimer || waitingForLobby || !els.connBanner.classList.contains('hidden')) return;
     connBannerTimer = window.setTimeout(function () {
       connBannerTimer = null;
-      if (inSession && !fatalJoin && !socketReady) {
+      if (inSession && !fatalJoin && !socketReady && !waitingForLobby) {
         els.connBanner.classList.remove('hidden');
       }
     }, 1200);
   }
 
+  function showWaitingForLobby() {
+    els.gameScreen.classList.add('hidden');
+    els.joinScreen.classList.remove('hidden');
+    els.joinForm.classList.add('hidden');
+    els.waitingCard.classList.remove('hidden');
+    showConnBanner(false);
+  }
+
   function showJoinScreen(message, isError, busy) {
     els.gameScreen.classList.add('hidden');
     els.joinScreen.classList.remove('hidden');
+    els.joinForm.classList.remove('hidden');
+    els.waitingCard.classList.add('hidden');
     showConnBanner(false);
     isJoining = !!busy;
     els.nameInput.disabled = isJoining;
@@ -465,6 +502,7 @@
     dropSocket();
     fatalJoin = false;
     inSession = false;
+    waitingForLobby = false;
     reconnectDelay = 300;
     state = null;
     you = null;
