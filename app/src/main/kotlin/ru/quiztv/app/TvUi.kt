@@ -39,9 +39,13 @@ object Palette {
     val ACCENT_LIGHT: Int = Color.parseColor("#F2B75B")
     val ACCENT_SOFT: Int = Color.argb(33, 235, 168, 60)
     val ACCENT_LINE: Int = Color.argb(122, 235, 168, 60)
-    // Bright warm-white fill of a focused TV button/card.
-    val FOCUS_BG: Int = Color.parseColor("#FFF3D8")
-    val FOCUS_CARD_BG: Int = Color.parseColor("#274A7E")
+    // Pure white fill of a focused TV button: brighter than any unfocused
+    // button (amber primary included), so focus is always the brightest spot.
+    val FOCUS_BG: Int = Color.parseColor("#FFFFFF")
+    val FOCUS_CARD_BG: Int = Color.parseColor("#3566A8")
+    // Unfocused primary buttons use a slightly muted amber so they never
+    // outshine the focused button on TV panels.
+    val PRIMARY_IDLE: Int = Color.parseColor("#C98A2E")
     val ACCENT_2: Int = Color.parseColor("#63B3E8")
     val BLUE_SOFT: Int = Color.argb(36, 99, 179, 232)
     val DARK_TEXT: Int = Color.parseColor("#1B1206")
@@ -194,13 +198,13 @@ class TvButton(
         // text. It cannot be confused with an unfocused primary (amber) button
         // or with an unfocused secondary (dark) button. No scaling is used, so
         // a button near the screen edge never grows outside the TV safe area.
-        val focusBackground = context.roundedBackground(Palette.FOCUS_BG, 14f, Palette.ACCENT, 4f)
+        val focusBackground = context.roundedBackground(Palette.FOCUS_BG, 14f, Palette.ACCENT, 5f)
         if (style == TvButtonStyle.PRIMARY) {
             setTextColor(Palette.DARK_TEXT)
             enabledBackground = StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_pressed), focusBackground)
                 addState(intArrayOf(android.R.attr.state_focused), focusBackground)
-                addState(intArrayOf(), context.roundedBackground(Palette.ACCENT, 14f))
+                addState(intArrayOf(), context.roundedBackground(Palette.PRIMARY_IDLE, 14f))
             }
             disabledBackground = context.roundedBackground(Palette.DISABLED, 14f)
         } else {
@@ -264,11 +268,11 @@ class TvSelectableCard(
         background = StateListDrawable().apply {
             addState(
                 intArrayOf(android.R.attr.state_pressed),
-                context.roundedBackground(Palette.FOCUS_CARD_BG, 16f, Palette.ACCENT_LIGHT, 4f)
+                context.roundedBackground(Palette.FOCUS_CARD_BG, 16f, Palette.ACCENT_LIGHT, 5f)
             )
             addState(
                 intArrayOf(android.R.attr.state_focused),
-                context.roundedBackground(Palette.FOCUS_CARD_BG, 16f, Palette.ACCENT_LIGHT, 4f)
+                context.roundedBackground(Palette.FOCUS_CARD_BG, 16f, Palette.ACCENT_LIGHT, 5f)
             )
             addState(
                 intArrayOf(),
