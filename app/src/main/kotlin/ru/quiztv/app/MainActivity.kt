@@ -10,6 +10,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageInstaller
 import android.content.res.ColorStateList
 import android.graphics.drawable.ColorDrawable
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -61,6 +62,7 @@ class MainActivity : Activity() {
     private var pendingUpdateAfterPermission: UpdateInfo? = null
     private var awaitingInstallPermission = false
     private var installReceiverRegistered = false
+    private var wifiLock: WifiManager.WifiLock? = null
 
     private val installReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -189,6 +191,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         destroyed = true
         handler.removeCallbacksAndMessages(null)
+        releaseWifiLock()
         if (installReceiverRegistered) {
             try {
                 unregisterReceiver(installReceiver)
@@ -348,6 +351,7 @@ class MainActivity : Activity() {
                     }
                 }
                 currentState = srv.currentState()
+                acquireWifiLock()
                 onStateChanged()
                 handler.removeCallbacks(countdownTicker)
                 handler.removeCallbacks(networkTicker)
@@ -356,6 +360,38 @@ class MainActivity : Activity() {
                 checkUpdates(manual = false)
             }
         }, "quiz-start").start()
+    }
+
+    /**
+     * Keeps the TV Wi-Fi radio in a low-latency state while the quiz server is
+     * running so phones do not lose their WebSocket connection during sleep.
+     */
+    @Suppress("DEPRECATION")
+    private fun acquireWifiLock() {
+        try {
+            if (wifiLock?.isHeld == true) return
+            val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                ?: return
+            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+            } else {
+                WifiManager.WIFI_MODE_FULL_HIGH_PERF
+            }
+            wifiLock = wifiManager.createWifiLock(mode, "TaproomQuiz:lan").apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Wi-Fi lock is not available", e)
+        }
+    }
+
+    private fun releaseWifiLock() {
+        try {
+            wifiLock?.let { if (it.isHeld) it.release() }
+        } catch (_: Exception) {
+        }
+        wifiLock = null
     }
 
     private fun restartServer() {

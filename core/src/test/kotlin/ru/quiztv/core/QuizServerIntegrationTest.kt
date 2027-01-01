@@ -14,6 +14,7 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.net.http.WebSocket
+import java.nio.ByteBuffer
 import java.time.Duration
 import java.util.concurrent.CompletionStage
 import java.util.concurrent.CountDownLatch
@@ -66,14 +67,25 @@ class QuizServerIntegrationTest {
         return http.send(request, HttpResponse.BodyHandlers.ofByteArray())
     }
 
-    private fun newServer(config: GameConfig, seed: Int = 7): QuizServer {
+    private fun newServer(
+        config: GameConfig,
+        seed: Int = 7,
+        heartbeatIntervalMs: Long = 8_000L,
+        heartbeatTimeoutMs: Long = 30_000L,
+        hostGraceMs: Long = GameEngine.DEFAULT_GRACE_MS,
+        lobbyGraceMs: Long = GameEngine.DEFAULT_GRACE_MS
+    ): QuizServer {
         return QuizServer(
             config = config,
             bank = integrationBank(),
             progressStore = MemoryProgressStore(),
             assets = appWebAssets(),
             ports = listOf(0),
-            random = Random(seed)
+            random = Random(seed),
+            heartbeatIntervalMs = heartbeatIntervalMs,
+            heartbeatTimeoutMs = heartbeatTimeoutMs,
+            hostGraceMs = hostGraceMs,
+            lobbyGraceMs = lobbyGraceMs
         )
     }
 
@@ -299,6 +311,137 @@ class QuizServerIntegrationTest {
         }
     }
 
+    @Test
+    fun `heartbeat keeps an idle websocket alive and answers app ping`() {
+        val server = newServer(
+            gameConfig(rounds = 1, questionsPerRound = 1),
+            heartbeatIntervalMs = 80L,
+            heartbeatTimeoutMs = 320L
+        )
+        val port = startServerOrFail(server)
+        val c = WsClient.connect(http, port)
+        try {
+            c.sendJson(joinObject("Аня"))
+            c.awaitMessage(4000) { it.string("type") == "welcome" }
+            Thread.sleep(700)
+            assertTrue(
+                "Idle connection must survive several heartbeat intervals",
+                server.currentState()!!.players.first().connected
+            )
+            c.sendJson(JsonObject().apply { addProperty("type", "ping") })
+            val pong = c.awaitMessage(2000) { it.string("type") == "pong" }
+            assertEquals("pong", pong.string("type"))
+            assertTrue(server.currentState()!!.players.first().connected)
+        } finally {
+            c.abort()
+            server.stop()
+        }
+    }
+
+    @Test
+    fun `phone host starts the game and pause is allowed for any player`() {
+        val config = gameConfig(
+            rounds = 2,
+            questionsPerRound = 1,
+            questionDurationMs = 5_000,
+            revealDurationMs = 500,
+            roundIntroDurationMs = 60
+        )
+        val server = newServer(config, hostGraceMs = 300, lobbyGraceMs = 300)
+        val port = startServerOrFail(server)
+        val c1 = WsClient.connect(http, port)
+        val c2 = WsClient.connect(http, port)
+        try {
+            c1.sendJson(joinObject("Аня"))
+            val w1 = c1.awaitMessage(4000) { it.string("type") == "welcome" }
+            val id1 = w1.string("playerId")
+            assertTrue(w1.getAsJsonObject("you").get("isHost").asBoolean)
+            assertEquals(id1, w1.getAsJsonObject("state").string("hostPlayerId"))
+            assertEquals(6, w1.getAsJsonArray("themes").size())
+            assertEquals(6, w1.getAsJsonArray("themes")[0].asJsonObject.get("questionCount").asInt)
+
+            c2.sendJson(joinObject("Боря"))
+            val w2 = c2.awaitMessage(4000) { it.string("type") == "welcome" }
+            val id2 = w2.string("playerId")
+            assertFalse(w2.getAsJsonObject("you").get("isHost").asBoolean)
+            assertEquals(id1, w2.getAsJsonObject("state").string("hostPlayerId"))
+
+            // A regular player cannot start the game or skip rounds.
+            c2.sendJson(JsonObject().apply { addProperty("type", "start_game") })
+            val notHostStart = c2.awaitMessage(4000) { it.string("type") == "error" }
+            assertEquals("NOT_HOST", notHostStart.string("code"))
+            assertFalse(notHostStart.get("fatal").asBoolean)
+
+            // The host phone starts a single-theme game (all rounds on the chosen theme).
+            val chosenThemeId = "theme1"
+            c1.sendJson(JsonObject().apply {
+                addProperty("type", "start_game")
+                addProperty("themeId", chosenThemeId)
+            })
+            val intro = c1.awaitMessage(4000) {
+                it.string("type") == "state" && it.getAsJsonObject("state").string("phase") == "ROUND_INTRO"
+            }
+            val introState = intro.getAsJsonObject("state")
+            val rounds = introState.getAsJsonArray("rounds")
+            assertEquals(2, rounds.size())
+            assertTrue(rounds.all { it.asJsonObject.string("themeId") == chosenThemeId })
+
+            c2.awaitMessage(4000) {
+                it.string("type") == "state" && it.getAsJsonObject("state").string("phase") == "QUESTION"
+            }
+
+            // Non-host p2 pauses from the phone.
+            c2.sendJson(JsonObject().apply { addProperty("type", "pause") })
+            val paused = c1.awaitMessage(4000) {
+                it.string("type") == "state" && it.getAsJsonObject("state").get("paused").asBoolean
+            }
+            assertEquals(id2, paused.getAsJsonObject("state").string("pausedByPlayerId"))
+
+            // The host can resume.
+            c1.sendJson(JsonObject().apply { addProperty("type", "resume") })
+            val resumed = c2.awaitMessage(4000) {
+                it.string("type") == "state" &&
+                    !it.getAsJsonObject("state").get("paused").asBoolean &&
+                    it.getAsJsonObject("state").string("phase") == "QUESTION"
+            }
+            assertNullField(resumed.getAsJsonObject("state"), "pausedByPlayerId")
+
+            // Host pauses; regular player p2 can neither resume nor continue.
+            c1.sendJson(JsonObject().apply { addProperty("type", "pause") })
+            val pausedByHost = c2.awaitMessage(4000) {
+                it.string("type") == "state" && it.getAsJsonObject("state").get("paused").asBoolean
+            }
+            assertEquals(id1, pausedByHost.getAsJsonObject("state").string("pausedByPlayerId"))
+
+            c2.sendJson(JsonObject().apply { addProperty("type", "resume") })
+            val resumeDenied = c2.awaitMessage(4000) { it.string("type") == "error" }
+            assertEquals("RESUME_FAILED", resumeDenied.string("code"))
+            assertFalse(resumeDenied.get("fatal").asBoolean)
+
+            c2.sendJson(JsonObject().apply { addProperty("type", "host_continue") })
+            val continueDenied = c2.awaitMessage(4000) {
+                it.string("type") == "error" && it.string("code") == "NOT_HOST"
+            }
+            assertFalse(continueDenied.get("fatal").asBoolean)
+
+            // The host resumes; the question continues.
+            c1.sendJson(JsonObject().apply { addProperty("type", "resume") })
+            c2.awaitMessage(4000) {
+                it.string("type") == "state" &&
+                    !it.getAsJsonObject("state").get("paused").asBoolean &&
+                    it.getAsJsonObject("state").string("phase") == "QUESTION"
+            }
+        } finally {
+            c1.abort()
+            c2.abort()
+            server.stop()
+        }
+    }
+
+    private fun assertNullField(obj: JsonObject, name: String) {
+        assertTrue("Expected $name to be absent or null", !obj.has(name) || obj.get(name).isJsonNull)
+    }
+
     private fun waitUntil(timeoutMs: Long, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
@@ -337,6 +480,12 @@ class QuizServerIntegrationTest {
                 queue.put(buffer.toString())
                 buffer.setLength(0)
             }
+            webSocket.request(1)
+            return null
+        }
+
+        override fun onPing(webSocket: WebSocket, message: ByteBuffer): CompletionStage<*>? {
+            webSocket.sendPong(message.duplicate())
             webSocket.request(1)
             return null
         }

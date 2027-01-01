@@ -124,6 +124,8 @@ data class GameStateSnapshot(
     val phase: Phase,
     val version: Long,
     val paused: Boolean = false,
+    val pausedByPlayerId: String? = null,
+    val hostPlayerId: String? = null,
     val config: GameConfig,
     val players: List<PlayerDto>,
     val rounds: List<RoundInfoDto>,
@@ -144,7 +146,14 @@ data class YouDto(
     val playerId: String,
     val name: String,
     val answered: Boolean,
-    val chosenIndex: Int? = null
+    val chosenIndex: Int? = null,
+    val isHost: Boolean = false
+)
+
+data class ThemeDto(
+    val id: String,
+    val title: String,
+    val questionCount: Int
 )
 
 data class JoinResult(

@@ -12,6 +12,8 @@ class GameEngineTest {
     private fun newEngine(
         config: GameConfig = gameConfig(),
         maxPlayers: Int = 12,
+        hostGraceMs: Long = GameEngine.DEFAULT_GRACE_MS,
+        lobbyGraceMs: Long = GameEngine.DEFAULT_GRACE_MS,
         planProvider: (GameMode) -> GamePlan = { fixedPlan(config.rounds, config.questionsPerRound) }
     ): GameEngine {
         var idCounter = 0
@@ -21,7 +23,9 @@ class GameEngineTest {
             maxPlayers = maxPlayers,
             planProvider = planProvider,
             idGenerator = { "p${++idCounter}" },
-            tokenGenerator = { "t${++tokenCounter}" }
+            tokenGenerator = { "t${++tokenCounter}" },
+            hostGraceMs = hostGraceMs,
+            lobbyGraceMs = lobbyGraceMs
         )
     }
 
@@ -54,12 +58,27 @@ class GameEngineTest {
 
         assertTrue(engine.disconnect(first.playerId!!, 0))
         assertFalse("Second disconnect must be ignored", engine.disconnect(first.playerId!!, 0))
+        // The player stays in the lobby during the grace period so a short
+        // connection drop does not lose their slot or the host role.
         val afterLeave = engine.snapshot(0)
-        assertEquals(1, afterLeave.players.size)
-        assertEquals(second.playerId, afterLeave.players[0].id)
+        assertEquals(2, afterLeave.players.size)
+        assertFalse(afterLeave.players.first { it.id == first.playerId }.connected)
+        assertEquals(first.playerId, afterLeave.hostPlayerId)
+        assertFalse(engine.onTick(7_999))
+        assertEquals(2, engine.snapshot(7_999).players.size)
 
-        // A freed slot can be reused.
-        assertTrue(engine.join("Новый", null, 0).ok)
+        // After the grace period the player is removed and the host moves to the next one.
+        assertTrue(engine.onTick(8_000))
+        val cleaned = engine.snapshot(8_000)
+        assertEquals(1, cleaned.players.size)
+        assertEquals(second.playerId, cleaned.players[0].id)
+        assertEquals(second.playerId, cleaned.hostPlayerId)
+        assertTrue(engine.youFor(second.playerId!!)!!.isHost)
+
+        // A freed slot can be reused, and the existing host keeps the role.
+        val thirdTry = engine.join("Новый", null, 8_000)
+        assertTrue(thirdTry.ok)
+        assertEquals(second.playerId, engine.snapshot(8_000).hostPlayerId)
     }
 
     @Test
@@ -525,5 +544,136 @@ class GameEngineTest {
         s = engine.snapshot(14000)
         assertEquals(Phase.LOBBY, s.phase)
         assertFalse(s.paused)
+    }
+
+    @Test
+    fun `first joined player is host and short lobby disconnect keeps the role`() {
+        val engine = newEngine(hostGraceMs = 5_000, lobbyGraceMs = 5_000)
+        val j1 = engine.joinOk("Аня")
+        val j2 = engine.joinOk("Боря")
+        val j3 = engine.joinOk("Вова")
+
+        var s = engine.snapshot(0)
+        assertEquals(j1.playerId, s.hostPlayerId)
+        assertTrue(engine.youFor(j1.playerId!!)!!.isHost)
+        assertFalse(engine.youFor(j2.playerId!!)!!.isHost)
+        assertTrue(engine.isHost(j1.playerId!!))
+        assertFalse(engine.isHost(j2.playerId!!))
+
+        // Host drops at 1000; during the 5 s grace they keep both the slot and the role.
+        assertTrue(engine.disconnect(j1.playerId!!, 1000))
+        assertFalse(engine.onTick(5999))
+        s = engine.snapshot(5999)
+        assertEquals(3, s.players.size)
+        assertEquals(j1.playerId, s.hostPlayerId)
+        assertFalse(engine.isHost(j1.playerId!!))
+
+        // Reconnecting with the token before the grace expires restores the same host.
+        val back = engine.join("Аня", j1.token, 5999)
+        assertTrue(back.ok)
+        assertEquals(j1.playerId, back.playerId)
+        s = engine.snapshot(5999)
+        assertTrue(s.players.first { it.id == j1.playerId }.connected)
+        assertEquals(j1.playerId, s.hostPlayerId)
+        assertTrue(engine.isHost(j1.playerId!!))
+
+        // A longer disconnect removes the host and promotes the next connected player (Borya).
+        assertTrue(engine.disconnect(j1.playerId!!, 7000))
+        assertFalse(engine.onTick(11999))
+        assertTrue(engine.onTick(12000))
+        s = engine.snapshot(12000)
+        assertEquals(2, s.players.size)
+        assertEquals(j2.playerId, s.hostPlayerId)
+        assertTrue(engine.youFor(j2.playerId!!)!!.isHost)
+        assertFalse(engine.youFor(j3.playerId!!)!!.isHost)
+    }
+
+    @Test
+    fun `host role survives a short game disconnect and moves after grace`() {
+        val engine = newEngine(hostGraceMs = 5_000, lobbyGraceMs = 5_000)
+        val j1 = engine.joinOk("Аня")
+        val j2 = engine.joinOk("Боря")
+        val j3 = engine.joinOk("Вова")
+        assertTrue(engine.startGame(0).ok)
+        assertTrue(engine.onTick(3000))
+
+        // Host drops at 4000, before the grace expires the role is still theirs.
+        assertTrue(engine.disconnect(j1.playerId!!, 4000))
+        assertFalse(engine.onTick(8999))
+        var s = engine.snapshot(8999)
+        assertEquals(j1.playerId, s.hostPlayerId)
+        assertFalse(engine.isHost(j1.playerId!!))
+        assertTrue(engine.isHost(j2.playerId!!).not())
+
+        // At 9000 (5 s offline) the host role moves to the next joined connected player.
+        assertTrue(engine.onTick(9000))
+        s = engine.snapshot(9000)
+        assertEquals(j2.playerId, s.hostPlayerId)
+        assertTrue(engine.youFor(j2.playerId!!)!!.isHost)
+        assertTrue(engine.isHost(j2.playerId!!))
+        assertFalse(engine.youFor(j3.playerId!!)!!.isHost)
+
+        // The old host reconnects but remains a regular player.
+        val back = engine.join("Аня", j1.token, 9500)
+        assertTrue(back.ok)
+        assertEquals(j1.playerId, back.playerId)
+        s = engine.snapshot(9500)
+        assertTrue(s.players.first { it.id == j1.playerId }.connected)
+        assertEquals(j2.playerId, s.hostPlayerId)
+        assertFalse(engine.isHost(j1.playerId!!))
+
+        // The new host drops briefly and reconnects within grace: keeps the role.
+        assertTrue(engine.disconnect(j2.playerId!!, 10000))
+        assertFalse(engine.isHost(j2.playerId!!))
+        assertEquals(j2.playerId, engine.snapshot(14999).hostPlayerId)
+        val j2Back = engine.join("Боря", j2.token, 14999)
+        assertTrue(j2Back.ok)
+        assertTrue(engine.isHost(j2.playerId!!))
+    }
+
+    @Test
+    fun `any player can pause but only host or pauser can resume`() {
+        val engine = newEngine()
+        val j1 = engine.joinOk("Аня") // host
+        val j2 = engine.joinOk("Боря")
+        val j3 = engine.joinOk("Вова")
+        assertTrue(engine.startGame(0).ok)
+        assertTrue(engine.onTick(3000))
+
+        // Non-host p2 pauses.
+        assertTrue(engine.pauseByPlayer(j2.playerId!!, 4000))
+        var s = engine.snapshot(4000)
+        assertTrue(s.paused)
+        assertEquals(j2.playerId, s.pausedByPlayerId)
+        assertFalse(engine.pauseByPlayer(j3.playerId!!, 4500))
+        assertFalse("Regular player must not resume", engine.resumeByPlayer(j3.playerId!!, 5000))
+        assertTrue("The pauser may resume", engine.resumeByPlayer(j2.playerId!!, 6000))
+
+        // Host may resume even when someone else paused.
+        assertTrue(engine.pauseByPlayer(j3.playerId!!, 7000))
+        assertEquals(j3.playerId, engine.snapshot(7000).pausedByPlayerId)
+        assertFalse(engine.resumeByPlayer(j2.playerId!!, 7500))
+        assertTrue(engine.resumeByPlayer(j1.playerId!!, 8000))
+        s = engine.snapshot(8000)
+        assertFalse(s.paused)
+        assertNull(s.pausedByPlayerId)
+
+        // TV pause (no pausedByPlayerId): only the host phone may resume.
+        assertTrue(engine.togglePause(9000))
+        s = engine.snapshot(9000)
+        assertTrue(s.paused)
+        assertNull(s.pausedByPlayerId)
+        assertFalse(engine.resumeByPlayer(j2.playerId!!, 9500))
+        assertTrue(engine.resumeByPlayer(j1.playerId!!, 10000))
+        assertFalse(engine.snapshot(10000).paused)
+
+        // Unknown/disconnected players cannot pause.
+        assertFalse(engine.pauseByPlayer("nobody", 10000))
+        assertTrue(engine.disconnect(j3.playerId!!, 10500))
+        assertFalse(engine.pauseByPlayer(j3.playerId!!, 11000))
+        assertTrue(engine.pauseByPlayer(j1.playerId!!, 11000))
+        // TV remote can always resume.
+        assertTrue(engine.togglePause(12000))
+        assertFalse(engine.snapshot(12000).paused)
     }
 }

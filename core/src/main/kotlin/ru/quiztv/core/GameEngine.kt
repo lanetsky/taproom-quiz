@@ -16,11 +16,17 @@ class GameEngine(
     private val maxPlayers: Int = MAX_PLAYERS,
     private val planProvider: (GameMode) -> GamePlan,
     private val idGenerator: () -> String = { UUID.randomUUID().toString() },
-    private val tokenGenerator: () -> String = { UUID.randomUUID().toString() }
+    private val tokenGenerator: () -> String = { UUID.randomUUID().toString() },
+    /** How long a disconnected host keeps the role before it moves to the next player. */
+    private val hostGraceMs: Long = DEFAULT_GRACE_MS,
+    /** How long a disconnected player stays in the lobby before being removed. */
+    private val lobbyGraceMs: Long = DEFAULT_GRACE_MS
 ) {
     init {
         config.validate()
         require(maxPlayers > 0) { "maxPlayers must be positive" }
+        require(hostGraceMs >= 0L) { "hostGraceMs must not be negative" }
+        require(lobbyGraceMs >= 0L) { "lobbyGraceMs must not be negative" }
     }
 
     private data class PlayerState(
@@ -28,6 +34,7 @@ class GameEngine(
         val token: String,
         val name: String,
         var connected: Boolean = true,
+        var disconnectedAt: Long? = null,
         var score: Int = 0,
         var roundScore: Int = 0,
         var correctCount: Int = 0,
@@ -48,6 +55,8 @@ class GameEngine(
     private var version: Long = 0L
     private var paused: Boolean = false
     private var pauseStartedAt: Long = 0L
+    private var pausedByPlayerId: String? = null
+    private var hostPlayerId: String? = null
     private var plan: GamePlan? = null
     private var roundIndex: Int = 0
     private var questionIndex: Int = 0
@@ -73,10 +82,17 @@ class GameEngine(
         if (!token.isNullOrBlank()) {
             val existing = players.values.firstOrNull { it.token == token }
             if (existing != null) {
+                var changed = false
                 if (!existing.connected) {
                     existing.connected = true
-                    bump()
+                    existing.disconnectedAt = null
+                    changed = true
                 }
+                if (hostPlayerId == null || players[hostPlayerId] == null) {
+                    hostPlayerId = existing.id
+                    changed = true
+                }
+                if (changed) bump()
                 return JoinResult(ok = true, playerId = existing.id, token = existing.token)
             }
         }
@@ -112,31 +128,40 @@ class GameEngine(
         val id = idGenerator()
         val newToken = tokenGenerator()
         players[id] = PlayerState(id = id, token = newToken, name = name)
+        // The first player in the lobby becomes the host.
+        if (hostPlayerId == null || players[hostPlayerId] == null) {
+            hostPlayerId = id
+        }
         bump()
         return JoinResult(ok = true, playerId = id, token = newToken)
     }
 
     /**
-     * Handles a lost connection. In the lobby the player is removed immediately;
-     * during a game the player is kept (marked disconnected) so they can reconnect.
+     * Handles a lost connection. The player is marked disconnected but kept for
+     * a short grace period (lobby) or until the end of the game (so they can
+     * reconnect with their token). A disconnected host keeps the role during
+     * [hostGraceMs], then it moves to the next connected player.
      */
     @Synchronized
     fun disconnect(playerId: String, now: Long): Boolean {
         advance(now)
         val player = players[playerId] ?: return false
-        if (phase == Phase.LOBBY) {
-            players.remove(playerId)
-            bump()
-            return true
-        }
         if (!player.connected) return false
         player.connected = false
+        player.disconnectedAt = now
         bump()
         if (phase == Phase.QUESTION) {
             maybeFinishQuestion(now)
         }
         return true
     }
+
+    @Synchronized
+    fun isHost(playerId: String): Boolean =
+        hostPlayerId == playerId && players[playerId]?.connected == true
+
+    @Synchronized
+    fun hostPlayerId(): String? = hostPlayerId
 
     // ------------------------------------------------------------- host actions
 
@@ -148,9 +173,15 @@ class GameEngine(
         }
 
         val iterator = players.entries.iterator()
+        var removedDisconnected = false
         while (iterator.hasNext()) {
-            if (!iterator.next().value.connected) iterator.remove()
+            if (!iterator.next().value.connected) {
+                iterator.remove()
+                removedDisconnected = true
+            }
         }
+        if (removedDisconnected) bump()
+        ensureHost(now)
         if (players.isEmpty()) {
             return StartGameResult(ok = false, message = "В лобби пока нет игроков.")
         }
@@ -171,6 +202,7 @@ class GameEngine(
         questionIndex = 0
         paused = false
         pauseStartedAt = 0L
+        pausedByPlayerId = null
         answers.clear()
         reveal = null
         roundResults = null
@@ -247,22 +279,54 @@ class GameEngine(
      */
     @Synchronized
     fun togglePause(now: Long): Boolean {
-        if (!paused) {
-            advance(now)
-            if (phase != Phase.ROUND_INTRO && phase != Phase.QUESTION && phase != Phase.REVEAL) {
-                return false
-            }
-            paused = true
-            pauseStartedAt = now
-            bump()
-            return true
-        }
+        return if (!paused) pauseInternal(null, now) else resumeInternal(now)
+    }
 
+    /** Any connected player may pause the game from their phone. */
+    @Synchronized
+    fun pauseByPlayer(playerId: String, now: Long): Boolean {
+        if (!paused) advance(now)
+        ensureHost(now)
+        val player = players[playerId] ?: return false
+        if (!player.connected) return false
+        return pauseInternal(playerId, now)
+    }
+
+    /**
+     * Resume is allowed for the current host or for the player who paused.
+     * The TV remote always resumes through [togglePause].
+     */
+    @Synchronized
+    fun resumeByPlayer(playerId: String, now: Long): Boolean {
+        if (!paused) return false
+        ensureHost(now)
+        val player = players[playerId] ?: return false
+        if (!player.connected) return false
+        if (playerId != hostPlayerId && playerId != pausedByPlayerId) return false
+        return resumeInternal(now)
+    }
+
+    private fun pauseInternal(byPlayerId: String?, now: Long): Boolean {
+        if (paused) return false
+        advance(now)
+        if (phase != Phase.ROUND_INTRO && phase != Phase.QUESTION && phase != Phase.REVEAL) {
+            return false
+        }
+        paused = true
+        pauseStartedAt = now
+        pausedByPlayerId = byPlayerId
+        bump()
+        return true
+    }
+
+    private fun resumeInternal(now: Long): Boolean {
+        if (!paused) return false
         val pausedFor = (now - pauseStartedAt).coerceAtLeast(0L)
         phaseEndsAt += pausedFor
         phaseStartedAt += pausedFor
         paused = false
         pauseStartedAt = 0L
+        pausedByPlayerId = null
         bump()
         if (phase == Phase.QUESTION) {
             maybeFinishQuestion(now)
@@ -314,6 +378,10 @@ class GameEngine(
 
     private fun advance(now: Long) {
         if (paused) return
+        if (phase == Phase.LOBBY) {
+            cleanupLobbyDisconnected(now)
+        }
+        ensureHost(now)
         when (phase) {
             Phase.ROUND_INTRO -> if (now >= phaseEndsAt) startQuestion(now)
             Phase.QUESTION -> if (now >= phaseEndsAt) finishQuestion(now)
@@ -321,6 +389,49 @@ class GameEngine(
             Phase.LOBBY, Phase.ROUND_RESULT, Phase.FINAL -> Unit
         }
     }
+
+    private fun cleanupLobbyDisconnected(now: Long) {
+        var removed = false
+        val iterator = players.entries.iterator()
+        while (iterator.hasNext()) {
+            val player = iterator.next().value
+            if (player.connected) continue
+            val since = player.disconnectedAt ?: now
+            if (now - since >= lobbyGraceMs) {
+                iterator.remove()
+                removed = true
+            }
+        }
+        if (removed) bump()
+    }
+
+    /**
+     * Keeps [hostPlayerId] valid: promotes the first connected player when there
+     * is no host, or when the host has been offline for longer than [hostGraceMs].
+     * A short disconnect therefore does not take the host role away.
+     */
+    private fun ensureHost(now: Long) {
+        val current = hostPlayerId?.let { players[it] }
+        if (current == null) {
+            val candidate = firstConnectedPlayerId()
+            if (hostPlayerId != candidate) {
+                hostPlayerId = candidate
+                bump()
+            }
+            return
+        }
+        if (current.connected) return
+        val offlineSince = current.disconnectedAt ?: now
+        if (now - offlineSince < hostGraceMs) return
+        val candidate = firstConnectedPlayerId()
+        if (hostPlayerId != candidate) {
+            hostPlayerId = candidate
+            bump()
+        }
+    }
+
+    private fun firstConnectedPlayerId(): String? =
+        players.values.firstOrNull { it.connected }?.id
 
     private fun startQuestion(now: Long) {
         val round = plan?.rounds?.getOrNull(roundIndex) ?: return
@@ -420,6 +531,9 @@ class GameEngine(
         questionIndex = 0
         paused = false
         pauseStartedAt = 0L
+        pausedByPlayerId = null
+        hostPlayerId = hostPlayerId?.takeIf { players[it]?.connected == true }
+            ?: firstConnectedPlayerId()
         answers.clear()
         reveal = null
         roundResults = null
@@ -457,10 +571,13 @@ class GameEngine(
             0
         }
 
+        val currentHostId = hostPlayerId?.takeIf { players.containsKey(it) }
         return GameStateSnapshot(
             phase = phase,
             version = version,
             paused = paused,
+            pausedByPlayerId = if (paused) pausedByPlayerId else null,
+            hostPlayerId = currentHostId,
             config = config,
             players = players.values.map {
                 PlayerDto(
@@ -496,7 +613,8 @@ class GameEngine(
             playerId = player.id,
             name = player.name,
             answered = answered,
-            chosenIndex = if (answered) answers[playerId]?.optionIndex else null
+            chosenIndex = if (answered) answers[playerId]?.optionIndex else null,
+            isHost = hostPlayerId == player.id
         )
     }
 
@@ -554,5 +672,6 @@ class GameEngine(
 
     companion object {
         const val MAX_NAME_LENGTH = 24
+        const val DEFAULT_GRACE_MS = 8_000L
     }
 }

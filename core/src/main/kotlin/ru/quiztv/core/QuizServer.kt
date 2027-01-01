@@ -39,16 +39,29 @@ class QuizServer(
     random: Random = Random.Default,
     maxPlayers: Int = MAX_PLAYERS,
     idGenerator: () -> String = { UUID.randomUUID().toString() },
-    tokenGenerator: () -> String = { UUID.randomUUID().toString() }
+    tokenGenerator: () -> String = { UUID.randomUUID().toString() },
+    private val heartbeatIntervalMs: Long = 8_000L,
+    private val heartbeatTimeoutMs: Long = 30_000L,
+    hostGraceMs: Long = GameEngine.DEFAULT_GRACE_MS,
+    lobbyGraceMs: Long = GameEngine.DEFAULT_GRACE_MS
 ) {
+    init {
+        require(heartbeatIntervalMs > 0L) { "heartbeatIntervalMs must be positive" }
+        require(heartbeatTimeoutMs > heartbeatIntervalMs) { "heartbeatTimeoutMs must exceed heartbeatIntervalMs" }
+    }
+
     private val gson = Gson()
     private val selector = QuestionSelector(bank, progressStore, random)
+    private val themes: List<ThemeDto> =
+        bank.themes.map { ThemeDto(id = it.id, title = it.title, questionCount = it.questions.size) }
     private val engine = GameEngine(
         config = config,
         maxPlayers = maxPlayers,
         planProvider = { mode -> selector.createGamePlan(config, mode) },
         idGenerator = idGenerator,
-        tokenGenerator = tokenGenerator
+        tokenGenerator = tokenGenerator,
+        hostGraceMs = hostGraceMs,
+        lobbyGraceMs = lobbyGraceMs
     )
 
     private val engineExecutor = Executors.newSingleThreadExecutor { r ->
@@ -136,6 +149,12 @@ class QuizServer(
             { onTimerTick() },
             100L,
             100L,
+            TimeUnit.MILLISECONDS
+        )
+        scheduler.scheduleAtFixedRate(
+            { onHeartbeatTick() },
+            heartbeatIntervalMs,
+            heartbeatIntervalMs,
             TimeUnit.MILLISECONDS
         )
         return true
@@ -233,9 +252,31 @@ class QuizServer(
         }
     }
 
+    /**
+     * WebSocket-level keepalive: browsers answer Ping frames with Pong
+     * automatically, even when the tab is in the background. Connections that
+     * stay silent for longer than [heartbeatTimeoutMs] are closed and cleaned up.
+     */
+    private fun onHeartbeatTick() {
+        if (!running) return
+        post {
+            if (!running) return@post
+            val now = clock()
+            for (conn in playerConnections.values.toList()) {
+                if (now - conn.lastActivityAt > heartbeatTimeoutMs) {
+                    conn.closeQuietly()
+                    handleClosed(conn)
+                } else {
+                    conn.pingHeartbeat()
+                }
+            }
+        }
+    }
+
     // ----------------------------------------------------------- websocket flow
 
     private fun handleMessage(conn: ClientSocket, raw: String) {
+        conn.lastActivityAt = clock()
         val obj: JsonObject = try {
             JsonParser.parseString(raw).asJsonObject
         } catch (_: Exception) {
@@ -249,9 +290,83 @@ class QuizServer(
             }
             return
         }
-        if (type == "answer") {
-            handleAnswer(conn, obj)
+
+        when (type) {
+            "answer" -> handleAnswer(conn, obj)
+            "ping" -> conn.sendText(gson.toJson(PongMessage()))
+            "start_game" -> handleStartGame(conn, obj)
+            "host_continue" -> handleHostContinue(conn)
+            "pause" -> handlePause(conn)
+            "resume" -> handleResume(conn)
         }
+    }
+
+    private fun handleStartGame(conn: ClientSocket, obj: JsonObject) {
+        val playerId = conn.playerId ?: return
+        if (!engine.isHost(playerId)) {
+            sendNonFatal(conn, "NOT_HOST", "Начать игру может только ведущий.")
+            return
+        }
+        val themeId = obj.stringOrNull("themeId")?.takeIf { it.isNotBlank() }
+        val mode = if (themeId != null) GameMode.SingleTheme(themeId) else GameMode.Mix
+        val before = engine.currentVersion()
+        val now = clock()
+        val result = engine.startGame(now, mode)
+        if (!result.ok) {
+            val message = result.message ?: "Не удалось начать игру."
+            notifyHostMessage(message)
+            sendNonFatal(conn, "START_FAILED", message)
+        }
+        if (engine.currentVersion() != before) {
+            broadcastState(now)
+        }
+    }
+
+    private fun handleHostContinue(conn: ClientSocket) {
+        val playerId = conn.playerId ?: return
+        if (!engine.isHost(playerId)) {
+            sendNonFatal(conn, "NOT_HOST", "Продолжить игру может только ведущий.")
+            return
+        }
+        val before = engine.currentVersion()
+        val now = clock()
+        val continued = engine.hostContinue(now)
+        if (!continued) {
+            sendNonFatal(conn, "CONTINUE_FAILED", "Сейчас нельзя продолжить игру.")
+        }
+        if (engine.currentVersion() != before) {
+            broadcastState(now)
+        }
+    }
+
+    private fun handlePause(conn: ClientSocket) {
+        val playerId = conn.playerId ?: return
+        val before = engine.currentVersion()
+        val now = clock()
+        val paused = engine.pauseByPlayer(playerId, now)
+        if (!paused) {
+            sendNonFatal(conn, "PAUSE_FAILED", "Сейчас нельзя поставить паузу.")
+        }
+        if (engine.currentVersion() != before) {
+            broadcastState(now)
+        }
+    }
+
+    private fun handleResume(conn: ClientSocket) {
+        val playerId = conn.playerId ?: return
+        val before = engine.currentVersion()
+        val now = clock()
+        val resumed = engine.resumeByPlayer(playerId, now)
+        if (!resumed) {
+            sendNonFatal(conn, "RESUME_FAILED", "Снять паузу может ведущий или тот, кто её поставил.")
+        }
+        if (engine.currentVersion() != before) {
+            broadcastState(now)
+        }
+    }
+
+    private fun sendNonFatal(conn: ClientSocket, code: String, message: String) {
+        conn.sendText(gson.toJson(ErrorMessage(code = code, message = message, fatal = false)))
     }
 
     private fun handleJoin(conn: ClientSocket, obj: JsonObject) {
@@ -280,6 +395,7 @@ class QuizServer(
 
         val playerId = result.playerId!!
         conn.playerId = playerId
+        conn.lastActivityAt = clock()
         val old = playerConnections.put(playerId, conn)
         if (old != null && old !== conn) {
             old.playerId = null
@@ -303,7 +419,8 @@ class QuizServer(
                     playerId = playerId,
                     token = result.token!!,
                     state = snapshot,
-                    you = you
+                    you = you,
+                    themes = themes
                 )
             )
         )
@@ -341,7 +458,7 @@ class QuizServer(
             if (conn === skip) continue
             val playerId = conn.playerId ?: continue
             val you = engine.youFor(playerId) ?: continue
-            conn.sendText(gson.toJson(StateMessage(state = snapshot, you = you)))
+            conn.sendText(gson.toJson(StateMessage(state = snapshot, you = you, themes = themes)))
         }
         val listener = stateListener
         if (listener != null) {
@@ -443,11 +560,16 @@ class QuizServer(
         var playerId: String? = null
 
         @Volatile
+        var lastActivityAt: Long = clock()
+
+        @Volatile
         private var sendClosed = false
 
         private val sendLock = Any()
 
-        override fun onOpen() = Unit
+        override fun onOpen() {
+            lastActivityAt = clock()
+        }
 
         override fun onClose(code: CloseCode?, reason: String?, initiatedByRemote: Boolean) {
             sendClosed = true
@@ -455,6 +577,7 @@ class QuizServer(
         }
 
         override fun onMessage(message: WebSocketFrame) {
+            lastActivityAt = clock()
             if (message.opCode != WebSocketFrame.OpCode.Text) return
             val text = try {
                 WebSocketFrame.binary2Text(message.binaryPayload)
@@ -464,11 +587,22 @@ class QuizServer(
             post { handleMessage(this, text) }
         }
 
-        override fun onPong(pong: WebSocketFrame) = Unit
+        override fun onPong(pong: WebSocketFrame) {
+            lastActivityAt = clock()
+        }
 
         override fun onException(exception: IOException) {
             sendClosed = true
             post { handleClosed(this) }
+        }
+
+        fun pingHeartbeat() {
+            if (sendClosed) return
+            try {
+                ping(byteArrayOf(0x54, 0x51))
+            } catch (_: Exception) {
+                sendClosed = true
+            }
         }
 
         fun sendText(text: String): Boolean {
@@ -499,13 +633,19 @@ class QuizServer(
         val playerId: String,
         val token: String,
         val state: GameStateSnapshot,
-        val you: YouDto?
+        val you: YouDto?,
+        val themes: List<ThemeDto>
     )
 
     private data class StateMessage(
         val type: String = "state",
         val state: GameStateSnapshot,
-        val you: YouDto
+        val you: YouDto,
+        val themes: List<ThemeDto>
+    )
+
+    private data class PongMessage(
+        val type: String = "pong"
     )
 
     private data class ErrorMessage(

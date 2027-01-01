@@ -19,6 +19,7 @@
     gameContent: document.getElementById('game-content'),
     topbarRound: document.getElementById('topbar-round'),
     playerName: document.getElementById('player-name'),
+    playerHostBadge: document.getElementById('player-host-badge'),
     playerScore: document.getElementById('player-score'),
     connBanner: document.getElementById('conn-banner')
   };
@@ -37,8 +38,15 @@
   var inSession = false;
   var fatalJoin = false;
   var reconnectTimer = null;
-  var reconnectDelay = 500;
+  var reconnectDelay = 300;
   var isJoining = false;
+  var socketReady = false;
+  var lastServerMessageAt = 0;
+  var connBannerTimer = null;
+  var themesCatalog = [];
+  var hostModeSelect = false;
+  var hostStartPending = false;
+  var hostNotice = '';
 
   // Dynamic references for the current view.
   var timerEl = null;
@@ -132,6 +140,11 @@
       window.clearTimeout(reconnectTimer);
       reconnectTimer = null;
     }
+    if (connBannerTimer) {
+      window.clearTimeout(connBannerTimer);
+      connBannerTimer = null;
+    }
+    socketReady = false;
     var old = ws;
     ws = null;
     if (old) {
@@ -153,11 +166,12 @@
       handleSocketClosed();
       return;
     }
+    socketReady = false;
     ws = sock;
 
     sock.onopen = function () {
       if (ws !== sock || !joinRequest) return;
-      reconnectDelay = 500;
+      reconnectDelay = 300;
       var payload = { type: 'join', name: joinRequest.name };
       if (joinRequest.token) payload.token = joinRequest.token;
       try {
@@ -177,6 +191,7 @@
     sock.onclose = function () {
       if (ws !== sock) return;
       ws = null;
+      socketReady = false;
       handleSocketClosed();
     };
 
@@ -185,8 +200,8 @@
 
   function scheduleReconnect() {
     if (reconnectTimer || fatalJoin || !joinRequest) return;
-    var delay = reconnectDelay;
-    reconnectDelay = Math.min(3000, Math.round(reconnectDelay * 1.6));
+    var delay = reconnectDelay + Math.floor(Math.random() * 150);
+    reconnectDelay = Math.min(3000, Math.max(300, Math.round(reconnectDelay * 1.7)));
     reconnectTimer = window.setTimeout(function () {
       reconnectTimer = null;
       if (!fatalJoin && joinRequest) openSocket();
@@ -199,7 +214,7 @@
       if (els.gameScreen.classList.contains('hidden')) {
         showJoinScreen('Нет связи с телевизором. Пробуем снова…', false, true);
       } else {
-        showConnBanner(true);
+        scheduleConnBanner();
         refreshQuestionUi();
       }
       scheduleReconnect();
@@ -217,17 +232,26 @@
     you = null;
     myId = null;
     viewKey = '';
+    hostModeSelect = false;
+    hostStartPending = false;
+    hostNotice = '';
     resetViewRefs();
     showJoinScreen(message || 'Не удалось войти в игру.', true, false);
   }
 
   function handleMessage(msg) {
     if (!msg || typeof msg.type !== 'string') return;
+    lastServerMessageAt = Date.now();
+
+    if (msg.type === 'pong') {
+      return;
+    }
 
     if (msg.type === 'welcome') {
       fatalJoin = false;
       inSession = true;
-      reconnectDelay = 500;
+      socketReady = true;
+      reconnectDelay = 300;
       if (reconnectTimer) {
         window.clearTimeout(reconnectTimer);
         reconnectTimer = null;
@@ -236,6 +260,10 @@
       myToken = msg.token;
       you = msg.you || null;
       state = msg.state;
+      if (Array.isArray(msg.themes)) themesCatalog = msg.themes;
+      hostModeSelect = false;
+      hostStartPending = false;
+      hostNotice = '';
       var name = (you && you.name) || (joinRequest && joinRequest.name) || '';
       lsSet(KEY_NAME, name);
       lsSet(KEY_TOKEN, myToken);
@@ -244,6 +272,7 @@
       viewKey = '';
       localAnswered = false;
       pendingOption = null;
+      showConnBanner(false);
       showGameScreen();
       renderState();
       return;
@@ -253,20 +282,67 @@
       if (!inSession || !msg.state) return;
       state = msg.state;
       you = msg.you || null;
-      if (state.phase === 'LOBBY') {
-        /* Keep the lobby key stable per version; renderState handles rebuild. */
+      if (Array.isArray(msg.themes)) themesCatalog = msg.themes;
+      if (state.phase !== 'LOBBY') {
+        hostModeSelect = false;
+        hostStartPending = false;
+        hostNotice = '';
       }
       renderState();
       return;
     }
 
     if (msg.type === 'error') {
-      handleFatal(msg.message);
+      if (msg.fatal) {
+        handleFatal(msg.message);
+      } else {
+        hostStartPending = false;
+        hostNotice = msg.message || 'Не удалось выполнить действие.';
+        rerender();
+      }
     }
   }
 
+  function forceReconnect() {
+    if (fatalJoin || !inSession || !joinRequest) return;
+    if (ws) {
+      try { ws.close(); } catch (_) { /* ignore */ }
+      return;
+    }
+    if (reconnectTimer) {
+      window.clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    reconnectDelay = 300;
+    openSocket();
+  }
+
   function showConnBanner(show) {
-    els.connBanner.classList.toggle('hidden', !show);
+    if (show) {
+      if (connBannerTimer) {
+        window.clearTimeout(connBannerTimer);
+        connBannerTimer = null;
+      }
+      els.connBanner.classList.remove('hidden');
+    } else {
+      if (connBannerTimer) {
+        window.clearTimeout(connBannerTimer);
+        connBannerTimer = null;
+      }
+      els.connBanner.classList.add('hidden');
+    }
+  }
+
+  // Do not flash the banner for a short Wi-Fi blip: show it only if
+  // reconnecting takes longer than ~1.2 seconds.
+  function scheduleConnBanner() {
+    if (connBannerTimer || !els.connBanner.classList.contains('hidden')) return;
+    connBannerTimer = window.setTimeout(function () {
+      connBannerTimer = null;
+      if (inSession && !fatalJoin && !socketReady) {
+        els.connBanner.classList.remove('hidden');
+      }
+    }, 1200);
   }
 
   function showJoinScreen(message, isError, busy) {
@@ -309,11 +385,15 @@
     dropSocket();
     fatalJoin = false;
     inSession = false;
-    reconnectDelay = 500;
+    reconnectDelay = 300;
     state = null;
     you = null;
     myId = null;
     viewKey = '';
+    hostModeSelect = false;
+    hostStartPending = false;
+    hostNotice = '';
+    socketReady = false;
     resetViewRefs();
     clear(els.gameContent);
     joinRequest = { name: name, token: token };
@@ -335,6 +415,26 @@
       }
       reconnectDelay = 300;
       openSocket();
+    } else if (ws.readyState === WebSocket.OPEN) {
+      if (Date.now() - lastServerMessageAt > 26000) {
+        forceReconnect();
+      } else {
+        sendJson({ type: 'ping' });
+      }
+    }
+  });
+
+  window.addEventListener('online', function () {
+    if (!inSession || fatalJoin || !joinRequest) return;
+    if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+      if (reconnectTimer) {
+        window.clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      reconnectDelay = 300;
+      openSocket();
+    } else if (ws.readyState === WebSocket.OPEN) {
+      sendJson({ type: 'ping' });
     }
   });
 
@@ -344,11 +444,35 @@
     }
   });
 
+  // Application-level heartbeat. The server also sends WebSocket Ping frames,
+  // so idle connections in the lobby are kept alive from both sides.
+  window.setInterval(function () {
+    if (!inSession || fatalJoin || !socketOpen()) return;
+    if (Date.now() - lastServerMessageAt > 26000) {
+      forceReconnect();
+      return;
+    }
+    sendJson({ type: 'ping' });
+  }, 8000);
+
   // ------------------------------------------------------------- rendering
+
+  function isHost() {
+    return !!(you && you.isHost);
+  }
+
+  function rerender() {
+    if (!state) return;
+    viewKey = '';
+    renderState();
+  }
 
   function stateKey(s) {
     if (s.paused) {
       return 'PAUSED:' + s.phase + ':' + s.roundIndex + ':' + s.questionIndex + ':' + s.version;
+    }
+    if (s.phase === 'LOBBY' && hostModeSelect && isHost()) {
+      return 'HOST_MODE:' + s.version + ':' + (hostStartPending ? 'p' : 'r');
     }
     switch (s.phase) {
       case 'LOBBY':
@@ -396,11 +520,22 @@
       if (state.players[i].id === myId) { me = state.players[i]; break; }
     }
     els.playerName.textContent = me ? me.name : ((you && you.name) || '');
+    els.playerHostBadge.classList.toggle('hidden', !isHost());
     els.playerScore.textContent = pointsText(me ? me.score : 0);
   }
 
   function renderState() {
     if (!state) return;
+    if (state.phase !== 'LOBBY') {
+      hostModeSelect = false;
+      hostStartPending = false;
+      hostNotice = '';
+    }
+    if (hostModeSelect && !isHost()) {
+      hostModeSelect = false;
+      hostStartPending = false;
+      hostNotice = '';
+    }
     updateTopbar();
     updatePlayerBar();
 
@@ -415,7 +550,7 @@
         state.phase === 'QUESTION' && localAnswered && typeof you.chosenIndex === 'number'
           ? you.chosenIndex
           : null;
-    } else if (state.phase === 'QUESTION') {
+    } else if (state.phase === 'QUESTION' && !state.paused) {
       if (you && you.answered && !localAnswered) {
         localAnswered = true;
         if (typeof you.chosenIndex === 'number') pendingOption = you.chosenIndex;
@@ -438,9 +573,42 @@
     updateTimer();
   }
 
+  function canResumeFromPhone() {
+    if (!state || !state.paused) return false;
+    return isHost() || (!!state.pausedByPlayerId && state.pausedByPlayerId === myId);
+  }
+
+  function pauseFromPhone() {
+    if (!state || !state.paused) {
+      if (!sendJson({ type: 'pause' })) {
+        scheduleConnBanner();
+      }
+    }
+  }
+
+  function buildPauseButton() {
+    var button = el('button', 'btn btn-secondary btn-block btn-pause', 'Пауза');
+    button.type = 'button';
+    button.addEventListener('click', pauseFromPhone);
+    return button;
+  }
+
+  function buildHostContinueButton(label) {
+    var button = el('button', 'btn btn-primary btn-block btn-host-action', label);
+    button.type = 'button';
+    button.addEventListener('click', function () {
+      button.disabled = true;
+      if (!sendJson({ type: 'host_continue' })) {
+        button.disabled = false;
+      }
+    });
+    return button;
+  }
+
   function buildPaused() {
     var s = state;
     var round = (s.rounds && s.rounds[s.roundIndex]) || {};
+    var canResume = canResumeFromPhone();
     var view = el('div', 'view pause-view');
     var card = el('section', 'card pause-card');
     append(
@@ -459,26 +627,50 @@
         ' · вопрос ' + (s.questionIndex + 1) + ' из ' + s.config.questionsPerRound;
     }
     if (contextLine) card.appendChild(el('div', 'pause-context', contextLine));
-    append(
-      card,
-      el('p', 'pause-text', 'Таймер остановлен. Все игроки видят экран паузы, ответы сейчас не принимаются.'),
-      el('div', 'pause-wait', 'Ждём, пока ведущий продолжит игру…')
+    card.appendChild(
+      el('p', 'pause-text', 'Таймер остановлен. Все игроки видят экран паузы, ответы сейчас не принимаются.')
     );
+
+    if (canResume) {
+      var resume = el('button', 'btn btn-primary btn-block btn-resume', 'Продолжить');
+      resume.type = 'button';
+      resume.addEventListener('click', function () {
+        resume.disabled = true;
+        if (!sendJson({ type: 'resume' })) {
+          resume.disabled = false;
+        }
+      });
+      card.appendChild(resume);
+      card.appendChild(el('div', 'pause-caption', 'Нажмите, когда все будут готовы.'));
+    } else {
+      card.appendChild(el('div', 'pause-wait', 'Продолжит ведущий или тот, кто поставил паузу.'));
+    }
+
     append(
       view,
       card,
-      el('p', 'wait-note', 'Как только ведущий нажмёт «Продолжить», игра пойдёт с того же места.')
+      el(
+        'p',
+        'wait-note',
+        canResume
+          ? 'После продолжения отсчёт пойдёт с того же места.'
+          : 'Как только игру продолжат, отсчёт пойдёт с того же места.'
+      )
     );
     return view;
   }
 
   function buildView() {
     clear(els.gameContent);
-    var view = null;
     if (state.paused) {
       els.gameContent.appendChild(buildPaused());
       return;
     }
+    if (state.phase === 'LOBBY' && hostModeSelect && isHost()) {
+      els.gameContent.appendChild(buildHostModeSelect());
+      return;
+    }
+    var view = null;
     switch (state.phase) {
       case 'LOBBY':
         view = buildLobby();
@@ -503,6 +695,82 @@
         break;
     }
     if (view) els.gameContent.appendChild(view);
+  }
+
+  function startGameFromPhone(themeId) {
+    if (!isHost() || hostStartPending) return;
+    hostStartPending = true;
+    hostNotice = '';
+    var payload = { type: 'start_game' };
+    if (themeId) payload.themeId = themeId;
+    if (!sendJson(payload)) {
+      hostStartPending = false;
+      hostNotice = 'Нет связи с телевизором. Попробуйте ещё раз.';
+    }
+    rerender();
+  }
+
+  function buildModeButton(themeId, title, subtitle) {
+    var button = el('button', 'mode-option' + (themeId ? '' : ' mode-option-mix'));
+    button.type = 'button';
+    button.disabled = hostStartPending;
+    var textWrap = el('span', 'mode-option-text');
+    append(
+      textWrap,
+      el('span', 'mode-option-title', title),
+      el('span', 'mode-option-sub', subtitle)
+    );
+    button.appendChild(textWrap);
+    button.addEventListener('click', function () {
+      startGameFromPhone(themeId);
+    });
+    return button;
+  }
+
+  function buildHostModeSelect() {
+    var view = el('div', 'view host-mode-view');
+    var head = el('div', 'section-head');
+    append(
+      head,
+      el('div', 'eyebrow', 'Вы ведущий'),
+      el('h2', 'section-title', 'Выберите режим')
+    );
+    view.appendChild(head);
+    view.appendChild(
+      buildModeButton(null, 'Микс', '3 разные случайные темы · 15 вопросов')
+    );
+
+    var list = el('div', 'mode-list');
+    themesCatalog.forEach(function (theme) {
+      var count = Number(theme.questionCount) || 0;
+      list.appendChild(
+        buildModeButton(
+          theme.id,
+          theme.title,
+          count + ' ' + plural(count, 'вопрос', 'вопроса', 'вопросов') + ' · 3 раунда'
+        )
+      );
+    });
+    view.appendChild(list);
+
+    if (hostStartPending) {
+      view.appendChild(el('p', 'mode-status', 'Запускаем игру…'));
+    }
+    if (hostNotice) {
+      view.appendChild(el('p', 'mode-status is-error', hostNotice));
+    }
+
+    var back = el('button', 'btn btn-secondary btn-block', 'Назад в лобби');
+    back.type = 'button';
+    back.disabled = hostStartPending;
+    back.addEventListener('click', function () {
+      hostModeSelect = false;
+      hostStartPending = false;
+      hostNotice = '';
+      rerender();
+    });
+    view.appendChild(back);
+    return view;
   }
 
   function buildLobby() {
@@ -530,14 +798,51 @@
     var list = el('div', 'lobby-list');
     s.players.forEach(function (player, index) {
       var isMe = player.id === myId;
-      var row = el('div', 'lobby-player' + (isMe ? ' is-me' : ''));
+      var isHostPlayer = player.id === s.hostPlayerId;
+      var row = el(
+        'div',
+        'lobby-player' +
+          (isMe ? ' is-me' : '') +
+          (!player.connected ? ' is-offline' : '')
+      );
       append(row, el('span', 'num', index + 1), el('span', 'name', player.name));
-      if (isMe) row.appendChild(el('span', 'me-tag', 'это вы'));
+      var tags = el('span', 'player-tags');
+      if (!player.connected) tags.appendChild(el('span', 'offline-tag', 'нет связи'));
+      if (isHostPlayer) tags.appendChild(el('span', 'host-tag', 'ведущий'));
+      if (isMe) tags.appendChild(el('span', 'me-tag', 'это вы'));
+      if (tags.childNodes.length) row.appendChild(tags);
       list.appendChild(row);
     });
     card.appendChild(list);
+    view.appendChild(hero);
+    view.appendChild(card);
 
-    append(view, hero, card, el('p', 'wait-note', 'Оставайтесь на странице — вопрос появится автоматически.'));
+    var hostPlayer = null;
+    for (var i = 0; i < s.players.length; i++) {
+      if (s.players[i].id === s.hostPlayerId) { hostPlayer = s.players[i]; break; }
+    }
+
+    if (isHost()) {
+      var start = el('button', 'btn btn-primary btn-block btn-start-game', 'Начать игру');
+      start.type = 'button';
+      start.addEventListener('click', function () {
+        if (!isHost()) return;
+        hostModeSelect = true;
+        hostStartPending = false;
+        hostNotice = '';
+        rerender();
+      });
+      view.appendChild(start);
+      view.appendChild(
+        el('p', 'wait-note', 'Вы ведущий: запустите игру кнопкой выше или с пульта ТВ.')
+      );
+    } else if (hostPlayer) {
+      view.appendChild(
+        el('p', 'wait-note', 'Запустить игру может ведущий — ' + hostPlayer.name + '.')
+      );
+    } else {
+      view.appendChild(el('p', 'wait-note', 'Ожидаем ведущего…'));
+    }
     return view;
   }
 
@@ -572,6 +877,7 @@
     append(
       view,
       card,
+      buildPauseButton(),
       el('p', 'wait-note', 'Отвечайте быстро и точно: чем быстрее верный ответ, тем больше очков.')
     );
     return view;
@@ -620,7 +926,7 @@
     answerStatusEl = el('span', 'status-pill is-neutral', 'Выберите один вариант');
     statusWrap.appendChild(answerStatusEl);
 
-    append(view, top, progress, qCard, answers, statusWrap);
+    append(view, top, progress, qCard, answers, statusWrap, buildPauseButton());
     refreshQuestionUi();
     return view;
   }
@@ -670,7 +976,7 @@
       optionIndex: index
     });
     if (!sent) {
-      showConnBanner(true);
+      scheduleConnBanner();
       refreshQuestionUi();
       return;
     }
@@ -742,6 +1048,7 @@
       resultCard,
       el('p', 'reveal-q', q.text),
       list,
+      buildPauseButton(),
       el('p', 'wait-note', 'Следующий вопрос начнётся автоматически.')
     );
     return view;
@@ -824,13 +1131,20 @@
     var tableCard = el('section', 'card table-card');
     tableCard.appendChild(buildTable(rows, 'round'));
 
-    append(
-      view,
-      head,
-      resultCard,
-      tableCard,
-      el('p', 'wait-note', 'Ждём, пока ведущий продолжит игру…')
-    );
+    view.appendChild(head);
+    view.appendChild(resultCard);
+    view.appendChild(tableCard);
+    if (isHost()) {
+      var isLastRound = (s.roundIndex + 1) >= s.config.rounds;
+      view.appendChild(
+        buildHostContinueButton(isLastRound ? 'Показать итоги' : 'Следующий раунд')
+      );
+      view.appendChild(
+        el('p', 'wait-note', 'Как только будете готовы, запустите продолжение игры.')
+      );
+    } else {
+      view.appendChild(el('p', 'wait-note', 'Ждём, пока ведущий продолжит игру…'));
+    }
     return view;
   }
 
@@ -866,16 +1180,21 @@
     var tableCard = el('section', 'card table-card');
     tableCard.appendChild(buildTable(rows, 'final'));
 
-    append(
-      view,
-      hero,
-      tableCard,
-      el(
-        'p',
-        'wait-note',
-        'Ждём следующую игру. Оставайтесь на странице — ведущий скоро начнёт новую партию.'
-      )
-    );
+    append(view, hero, tableCard);
+    if (isHost()) {
+      view.appendChild(buildHostContinueButton('Сыграть ещё'));
+      view.appendChild(
+        el('p', 'wait-note', 'Нажмите «Сыграть ещё», чтобы вернуться в лобби.')
+      );
+    } else {
+      view.appendChild(
+        el(
+          'p',
+          'wait-note',
+          'Ждём следующую игру. Оставайтесь на странице — ведущий скоро начнёт новую партию.'
+        )
+      );
+    }
     return view;
   }
 
@@ -912,7 +1231,7 @@
     if (auto && savedName && savedToken) {
       joinRequest = { name: savedName, token: savedToken };
       inSession = true;
-      reconnectDelay = 500;
+      reconnectDelay = 300;
       showJoinScreen('Подключаемся к игре…', false, true);
       openSocket();
     } else {

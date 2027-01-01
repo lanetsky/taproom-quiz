@@ -1,5 +1,6 @@
 package ru.quiztv.app
 
+import android.graphics.RectF
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -92,11 +93,13 @@ class TvRendererTest {
         answeredCount: Int = 0,
         reveal: RevealDto? = null,
         roundResults: List<StandingDto>? = null,
-        finalResults: List<StandingDto>? = null
+        finalResults: List<StandingDto>? = null,
+        hostPlayerId: String? = players.firstOrNull()?.id
     ): GameStateSnapshot = GameStateSnapshot(
         phase = phase,
         version = 7L,
         paused = paused,
+        hostPlayerId = hostPlayerId,
         config = config,
         players = players,
         rounds = if (phase == Phase.LOBBY) emptyList() else rounds,
@@ -147,16 +150,47 @@ class TvRendererTest {
         collectButtons(renderer.rootView).firstOrNull { it.text.toString() == text }
             ?: throw AssertionError("Button '$text' not found; buttons=" + collectButtons(renderer.rootView).map { it.text })
 
+    private fun collectFocusable(view: View): List<View> {
+        val result = ArrayList<View>()
+        fun walk(v: View) {
+            if (v.isFocusable && v.isClickable) result += v
+            if (v is ViewGroup) {
+                for (i in 0 until v.childCount) walk(v.getChildAt(i))
+            }
+        }
+        walk(view)
+        return result
+    }
+
+    private fun boundsIn(root: View, target: View): RectF? {
+        fun walk(v: View, ox: Float, oy: Float): RectF? {
+            val x = ox + v.left
+            val y = oy + v.top
+            if (v === target) return RectF(x, y, x + v.width, y + v.height)
+            if (v is ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    val found = walk(v.getChildAt(i), x, y)
+                    if (found != null) return found
+                }
+            }
+            return null
+        }
+        return walk(root, 0f, 0f)
+    }
+
     private fun layout(renderer: TvRenderer) {
         val root = renderer.rootView
+        val metrics = RuntimeEnvironment.getApplication().resources.displayMetrics
+        val width = metrics.widthPixels
+        val height = metrics.heightPixels
         root.measure(
-            View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY)
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
         )
-        root.layout(0, 0, 1920, 1080)
+        root.layout(0, 0, width, height)
         val group = root as ViewGroup
         assertTrue("screen should have content", group.childCount >= 1)
-        assertTrue("root should have a measured size", root.width == 1920 && root.height == 1080)
+        assertTrue("root should have a measured size", root.width == width && root.height == height)
     }
 
     @Test
@@ -179,6 +213,7 @@ class TvRendererTest {
         texts = collectTexts(renderer.rootView)
         assertTrue(texts.any { it == "12 / 12" })
         assertTrue(texts.any { it.contains("Игрок 1") })
+        assertTrue(texts.any { it.contains("Игрок 1") && it.contains("ведущий") })
         assertTrue(texts.any { it.contains("Игрок 12") })
         assertTrue(texts.any { it.contains("192.168.1.50:8787") })
         assertTrue(button(renderer, "Начать игру").isEnabled)
@@ -426,5 +461,36 @@ class TvRendererTest {
         assertTrue(texts.any { it == "Игра приостановлена" })
         assertTrue(texts.any { it.contains("Раунд 1 из 3") && it.contains("Кино") })
         assertTrue(button(renderer, "Продолжить").isEnabled)
+    }
+
+    @Test
+    @Config(qualifiers = "w853dp-h480dp-land-xhdpi")
+    fun `narrow TV keeps lobby and mode selection controls inside the screen`() {
+        val renderer = rendererWithTheme()
+        val lobby = snapshot(Phase.LOBBY, players = players(12))
+        renderer.render(lobby, "http://192.168.1.50:8787/", updateLabel = "Обновить до 1.12.34")
+        layout(renderer)
+        val root = renderer.rootView
+
+        val start = button(renderer, "Начать игру")
+        val updates = button(renderer, "Обновить до 1.12.34")
+        val startBounds = boundsIn(root, start) ?: throw AssertionError("Start button has no bounds")
+        val updatesBounds = boundsIn(root, updates) ?: throw AssertionError("Updates button has no bounds")
+        assertTrue("Start is outside the screen: $startBounds (width=${root.width})", startBounds.left >= -0.5f && startBounds.right <= root.width + 0.5f)
+        assertTrue("Updates is outside the screen: $updatesBounds (width=${root.width})", updatesBounds.left >= -0.5f && updatesBounds.right <= root.width + 0.5f)
+        assertTrue("Buttons overlap: $startBounds / $updatesBounds", startBounds.right <= updatesBounds.left + 0.5f)
+        assertTrue("Buttons have zero width", startBounds.width() > 1f && updatesBounds.width() > 1f)
+
+        renderer.showModeSelect()
+        layout(renderer)
+        val cards = collectFocusable(renderer.rootView)
+        assertTrue("Expected mix + 6 theme cards, got ${cards.size}", cards.size >= 7)
+        cards.forEach { card ->
+            val bounds = boundsIn(renderer.rootView, card) ?: throw AssertionError("Card has no bounds")
+            assertTrue(
+                "Mode card is horizontally outside the screen: $bounds (width=${renderer.rootView.width})",
+                bounds.left >= -0.5f && bounds.right <= renderer.rootView.width + 0.5f
+            )
+        }
     }
 }

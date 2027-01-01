@@ -209,7 +209,6 @@ class TvRenderer(
         var focus: View? = null
         if (buttonText != null && onButton != null) {
             val button = TvButton(context, buttonText, onClick = onButton)
-            button.minimumWidth = context.dp(240)
             val lp = LinearLayout.LayoutParams(WRAP_CONTENT, context.dp(52)).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
                 topMargin = context.dp(26)
@@ -223,64 +222,81 @@ class TvRenderer(
     // ----------------------------------------------------------------- modes
 
     private fun buildModeSelect(): BuiltScreen {
+        val metrics = context.resources.displayMetrics
+        val widthDp = metrics.widthPixels / metrics.density
+        val compact = widthDp < 780f
+        val columns = if (compact) 2 else 3
+        val side = context.dp(if (compact) 22 else 36)
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(context.dp(36), context.dp(20), context.dp(36), context.dp(16))
+            setPadding(side, context.dp(if (compact) 14 else 20), side, context.dp(if (compact) 10 else 16))
         }
 
         val titleRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        val title = context.makeText(
+            "Выберите режим",
+            if (compact) 26f else 30f,
+            Palette.TEXT,
+            bold = true,
+            letterSpacing = -0.02f,
+            weight = 760
+        )
+        title.maxLines = 1
+        title.ellipsize = TextUtils.TruncateAt.END
+        title.setAutoSizeTextTypeUniformWithConfiguration(20, if (compact) 26 else 30, 1, TypedValue.COMPLEX_UNIT_SP)
         titleRow.addView(
-            context.makeText(
-                "Выберите режим",
-                30f,
-                Palette.TEXT,
-                bold = true,
-                letterSpacing = -0.02f,
-                weight = 760
-            ),
+            title,
             LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
         )
         titleRow.addView(
             context.makeText(
                 "Taproom Quiz",
-                18f,
+                if (compact) 15f else 18f,
                 Palette.ACCENT_LIGHT,
                 bold = true,
                 letterSpacing = 0.02f
             ),
-            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
+            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                marginStart = context.dp(10)
+            }
         )
         column.addView(titleRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         column.addView(
             context.makeText(
                 "«Микс» — 3 разные случайные темы. Или выберите тему — все 3 раунда будут по ней.",
-                17f,
+                if (compact) 15f else 17f,
                 Palette.SECONDARY
             ),
             LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(4) }
         )
+
+        val scroll = ScrollView(context).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isFillViewport = false
+        }
+        val content = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, context.dp(6))
+            clipToPadding = false
+        }
 
         val mixCard = TvSelectableCard(
             context,
             "Микс",
             "3 разные случайные темы · 15 вопросов"
         ) { callbacks.onSelectMode(GameMode.Mix) }
-        column.addView(
+        content.addView(
             mixCard,
-            LinearLayout.LayoutParams(MATCH_PARENT, context.dp(78)).apply { topMargin = context.dp(12) }
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(12) }
         )
 
         if (themes.isEmpty()) {
-            column.addView(
-                context.makeText(
-                    "Темы загружаются…",
-                    19f,
-                    Palette.MUTED,
-                    gravity = Gravity.CENTER
-                ),
+            content.addView(
+                context.makeText("Темы загружаются…", 19f, Palette.MUTED, gravity = Gravity.CENTER),
                 LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(20) }
             )
         } else {
@@ -288,7 +304,7 @@ class TvRenderer(
             var index = 0
             while (index < themes.size) {
                 val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-                for (col in 0..2) {
+                for (col in 0 until columns) {
                     val theme = themes.getOrNull(index + col)
                     val lp = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
                     val horizontal = context.dp(5)
@@ -301,30 +317,33 @@ class TvRenderer(
                             theme.title,
                             "$count ${plural(count, "вопрос", "вопроса", "вопросов")} · 3 раунда"
                         ) { callbacks.onSelectMode(GameMode.SingleTheme(theme.id)) }
-                        card.layoutParams = lp
-                        row.addView(card)
+                        row.addView(card, lp)
                     } else {
                         row.addView(View(context), lp)
                     }
                 }
                 grid.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-                index += 3
+                index += columns
             }
-            column.addView(
+            content.addView(
                 grid,
-                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(8) }
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(6) }
             )
         }
+        scroll.addView(content, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        column.addView(
+            scroll,
+            LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = context.dp(4) }
+        )
 
-        column.addView(View(context), LinearLayout.LayoutParams(1, 0, 1f))
         column.addView(
             context.makeText(
                 "Пульт: выберите режим и нажмите OK · «Назад» — вернуться в лобби",
-                15f,
+                if (compact) 13f else 15f,
                 Palette.MUTED,
                 gravity = Gravity.CENTER
             ),
-            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(6) }
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(4) }
         )
         return BuiltScreen(column, mixCard)
     }
@@ -401,7 +420,6 @@ class TvRenderer(
         )
 
         val resumeButton = TvButton(context, "Продолжить") { callbacks.onTogglePause() }
-        resumeButton.minimumWidth = context.dp(320)
         card.addView(
             resumeButton,
             LinearLayout.LayoutParams(WRAP_CONTENT, context.dp(56)).apply {
@@ -555,7 +573,12 @@ class TvRenderer(
             LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
         )
         playersHeader.addView(
-            context.makeText("${state.players.size} / 12", 18f, Palette.MUTED, bold = true)
+            context.makeText(
+                "${state.players.count { it.connected }} / 12",
+                18f,
+                Palette.MUTED,
+                bold = true
+            )
         )
         rightCard.addView(playersHeader)
         rightCard.addView(
@@ -582,7 +605,7 @@ class TvRenderer(
             )
         } else {
             listContainer.addView(
-                buildPlayerList(state.players),
+                buildPlayerList(state.players, state.hostPlayerId),
                 FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
             )
         }
@@ -593,11 +616,10 @@ class TvRenderer(
             gravity = Gravity.CENTER
         }
         val startButton = TvButton(context, "Начать игру") { callbacks.onStartGame() }
-        startButton.minimumWidth = context.dp(300)
-        startButton.setEnabledState(state.players.isNotEmpty())
+        startButton.setEnabledState(state.players.any { it.connected })
         buttonsRow.addView(
             startButton,
-            LinearLayout.LayoutParams(WRAP_CONTENT, context.dp(52)).apply {
+            LinearLayout.LayoutParams(0, context.dp(52), 1.1f).apply {
                 marginEnd = context.dp(12)
             }
         )
@@ -608,17 +630,17 @@ class TvRenderer(
         ) { callbacks.onCheckUpdates() }
         buttonsRow.addView(
             updatesButton,
-            LinearLayout.LayoutParams(WRAP_CONTENT, context.dp(52))
+            LinearLayout.LayoutParams(0, context.dp(52), 1f)
         )
         column.addView(
             buttonsRow,
-            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
                 topMargin = context.dp(10)
             }
         )
+        val hasConnectedPlayers = state.players.any { it.connected }
         val footerHint = context.makeText(
-            if (state.players.isEmpty()) "Ожидаем первого игрока… · «Обновления» — справа"
+            if (!hasConnectedPlayers) "Ожидаем первого игрока… · «Обновления» — справа"
             else "Пульт: OK — выбрать режим · вправо — обновления",
             16f,
             Palette.MUTED,
@@ -629,10 +651,10 @@ class TvRenderer(
             LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(6) }
         )
 
-        return BuiltScreen(column, if (state.players.isNotEmpty()) startButton else updatesButton)
+        return BuiltScreen(column, if (hasConnectedPlayers) startButton else updatesButton)
     }
 
-    private fun buildPlayerList(players: List<PlayerDto>): View {
+    private fun buildPlayerList(players: List<PlayerDto>, hostPlayerId: String?): View {
         val grid = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         var index = 0
         while (index < players.size) {
@@ -640,11 +662,19 @@ class TvRenderer(
             for (col in 0..1) {
                 val player = players.getOrNull(index + col)
                 if (player != null) {
+                    val suffix = buildString {
+                        if (player.id == hostPlayerId) append(" · ведущий")
+                        if (!player.connected) append(" · нет связи")
+                    }
                     val chip = context.makeText(
-                        "${index + col + 1}. ${player.name}",
+                        "${index + col + 1}. ${player.name}$suffix",
                         18f,
-                        if (player.connected) Palette.TEXT else Palette.MUTED,
-                        bold = false
+                        when {
+                            !player.connected -> Palette.MUTED
+                            player.id == hostPlayerId -> Palette.ACCENT_LIGHT
+                            else -> Palette.TEXT
+                        },
+                        bold = player.id == hostPlayerId && player.connected
                     )
                     chip.maxLines = 1
                     chip.ellipsize = TextUtils.TruncateAt.END
@@ -775,7 +805,6 @@ class TvRenderer(
             style = TvButtonStyle.SECONDARY,
             compact = true
         ) { callbacks.onTogglePause() }
-        pauseButton.minimumWidth = context.dp(132)
         hero.addView(
             pauseButton,
             LinearLayout.LayoutParams(WRAP_CONTENT, context.dp(40)).apply {
@@ -839,7 +868,6 @@ class TvRenderer(
             style = TvButtonStyle.SECONDARY,
             compact = true
         ) { callbacks.onTogglePause() }
-        pauseButton.minimumWidth = context.dp(112)
         header.addView(
             pauseButton,
             LinearLayout.LayoutParams(WRAP_CONTENT, context.dp(40)).apply {
@@ -1004,7 +1032,6 @@ class TvRenderer(
             context,
             if (isLastRound) "Показать итоги" else "Следующий раунд"
         ) { callbacks.onContinue() }
-        continueButton.minimumWidth = context.dp(320)
         column.addView(
             continueButton,
             LinearLayout.LayoutParams(WRAP_CONTENT, context.dp(52)).apply {

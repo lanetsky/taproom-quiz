@@ -256,6 +256,22 @@ button {
   background: var(--accent-hover);
 }
 
+.btn-secondary {
+  background: var(--bg-card);
+  border-color: var(--border-light);
+  color: var(--text-primary);
+}
+
+.btn-secondary:active:not(:disabled) {
+  background: var(--bg-card-2);
+}
+
+.btn-secondary:focus-visible {
+  outline: none;
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
 .btn-block {
   width: 100%;
 }
@@ -448,6 +464,20 @@ button {
   white-space: nowrap;
 }
 
+.host-badge {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: var(--r-full);
+  background: var(--accent);
+  color: #1b1206;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.03em;
+  line-height: 1.35;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
 .conn-banner {
   margin-bottom: 12px;
   padding: 10px 12px;
@@ -574,9 +604,138 @@ button {
   text-transform: uppercase;
 }
 
+.player-tags {
+  margin-left: auto;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.player-tags .me-tag {
+  margin-left: 0;
+}
+
+.host-tag {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: var(--r-full);
+  background: var(--accent);
+  color: #1b1206;
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 0.03em;
+  line-height: 1.35;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.offline-tag {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: var(--r-full);
+  background: var(--warning-soft);
+  color: var(--warning-text);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.35;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.lobby-player.is-offline {
+  opacity: 0.72;
+}
+
+.lobby-player.is-offline .name {
+  color: var(--text-muted);
+}
+
 .lobby-player.is-me {
   border-color: var(--accent-line);
   background: linear-gradient(180deg, rgba(235, 168, 60, 0.13), rgba(235, 168, 60, 0.05));
+}
+
+/* ---------- Host mode selection ---------- */
+
+.host-mode-view {
+  gap: 10px;
+}
+
+.mode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mode-option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  text-align: left;
+  touch-action: manipulation;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease,
+    opacity var(--dur-fast) ease, transform 0.1s ease;
+}
+
+.mode-option:active:not(:disabled) {
+  transform: scale(0.99);
+  background: var(--bg-card-2);
+}
+
+.mode-option:focus-visible {
+  outline: none;
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.mode-option:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.mode-option-mix {
+  background: linear-gradient(160deg, var(--bg-hero-a) 0%, var(--bg-hero-b) 100%);
+  border-color: var(--border-light);
+}
+
+.mode-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.mode-option-title {
+  font-size: 16px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.mode-option-sub {
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.mode-status {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.mode-status.is-error {
+  color: var(--danger-text);
 }
 
 /* ---------- Round intro ---------- */
@@ -689,6 +848,24 @@ button {
   font-size: 13px;
   font-weight: 650;
   line-height: 1.3;
+}
+
+.btn-resume {
+  margin-top: 16px;
+}
+
+.pause-caption {
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.btn-pause {
+  min-height: 44px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 650;
 }
 
 /* ---------- Question ---------- */

@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -157,7 +158,12 @@ class TvButton(
     init {
         this.text = text
         isAllCaps = false
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 16f else if (style == TvButtonStyle.PRIMARY) 21f else 19f)
+        val baseTextSize = if (compact) 16 else if (style == TvButtonStyle.PRIMARY) 21 else 19
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, baseTextSize.toFloat())
+        // Shrink the label instead of clipping it on narrow TV layouts.
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        setAutoSizeTextTypeUniformWithConfiguration(11, baseTextSize, 1, TypedValue.COMPLEX_UNIT_SP)
         typeface = context.interTypeface(700)
         gravity = Gravity.CENTER
         includeFontPadding = false
@@ -169,9 +175,9 @@ class TvButton(
         isFocusable = true
         isFocusableInTouchMode = true
         setPadding(
-            context.dp(if (compact) 18 else 26),
+            context.dp(if (compact) 14 else 18),
             0,
-            context.dp(if (compact) 18 else 26),
+            context.dp(if (compact) 14 else 18),
             0
         )
 
@@ -272,10 +278,15 @@ class TvSelectableCard(
                 context.roundedBackground(Palette.CARD, 16f, Palette.BORDER, 1.5f)
             )
         }
+        minimumHeight = context.dp(76)
         titleView = context.makeText(title, 22f, Palette.TEXT, bold = true, weight = 720)
         titleView.maxLines = 2
+        titleView.ellipsize = TextUtils.TruncateAt.END
+        titleView.setAutoSizeTextTypeUniformWithConfiguration(15, 22, 1, TypedValue.COMPLEX_UNIT_SP)
         subtitleView = context.makeText(subtitle, 14f, Palette.SECONDARY, weight = 450)
         subtitleView.maxLines = 2
+        subtitleView.ellipsize = TextUtils.TruncateAt.END
+        subtitleView.setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, TypedValue.COMPLEX_UNIT_SP)
         addView(titleView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         addView(
             subtitleView,
