@@ -400,6 +400,22 @@ class TvRendererTest {
         val texts = collectTexts(renderer.rootView)
         assertTrue("Rows should show coloured ✓/✗/– marks", texts.any { it.contains("✓") && it.contains("✗") && it.contains("–") })
         assertTrue(texts.any { it.contains("OK на имени игрока") })
+        // The 15 answer marks must fit into their column without being clipped.
+        fun marksViews(v: View): List<TextView> {
+            val result = ArrayList<TextView>()
+            if (v is TextView && Regex("^[✓✗– ]+$").matches(v.text.toString())) result += v
+            if (v is ViewGroup) for (i in 0 until v.childCount) result += marksViews(v.getChildAt(i))
+            return result
+        }
+        val marksCells = marksViews(renderer.rootView)
+        assertEquals(2, marksCells.size)
+        marksCells.forEach { cell ->
+            val needed = cell.paint.measureText(cell.text.toString())
+            assertTrue(
+                "Answer marks do not fit: text=$needed px, width=${cell.width} px (font ${cell.textSize}px)",
+                needed <= cell.width + 0.5f
+            )
+        }
 
         // OK on a player's row opens the per-question breakdown.
         val anyaRow = collectFocusable(renderer.rootView)
@@ -569,6 +585,39 @@ class TvRendererTest {
             assertTrue(
                 "Mode card is outside the safe area: $bounds (width=${renderer.rootView.width})",
                 bounds.left >= safeLeft && bounds.right <= safeRight
+            )
+        }
+
+        // Final standings on a narrow TV: all 15 answer marks must fit the row.
+        val narrowMarks = List(15) { i ->
+            AnswerMarkDto(correct = i % 2 == 0, answered = i % 3 != 0, points = 0, chosenIndex = 0)
+        }
+        val narrowStandings = (1..12).map { place ->
+            StandingDto(place, "p$place", "Игрок $place", 500, 500, 5, true, narrowMarks)
+        }
+        renderer.render(
+            snapshot(
+                Phase.FINAL,
+                players = players(12),
+                roundIndex = 2,
+                finalResults = narrowStandings
+            ),
+            null
+        )
+        layout(renderer)
+        fun narrowMarksViews(v: View): List<TextView> {
+            val result = ArrayList<TextView>()
+            if (v is TextView && Regex("^[✓✗– ]+$").matches(v.text.toString())) result += v
+            if (v is ViewGroup) for (i in 0 until v.childCount) result += narrowMarksViews(v.getChildAt(i))
+            return result
+        }
+        val narrowCells = narrowMarksViews(renderer.rootView)
+        assertEquals(12, narrowCells.size)
+        narrowCells.forEach { cell ->
+            val needed = cell.paint.measureText(cell.text.toString())
+            assertTrue(
+                "Narrow TV answer marks do not fit: text=$needed px, width=${cell.width} px (font ${cell.textSize}px)",
+                needed <= cell.width + 0.5f
             )
         }
     }
